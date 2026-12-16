@@ -127,7 +127,7 @@ button svg{width:22px;height:22px;flex:none}
 #torch{width:48px;padding:0}
 #torch[aria-pressed=true]{background:var(--mint);color:var(--mk)}
 .shbar{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:12px;padding:14px 16px 18px}
-.shbar #cCount{color:#aaa;font-weight:600;font-size:14px}
+.shbar #cHD{justify-self:start;font-size:15px}
 .shbar #cGal{justify-self:end}
 #shut{width:78px;height:78px;border-radius:50%;background:#fff;border:6px solid #3a3a3a;box-shadow:0 0 0 3px #fff;padding:0}
 #shut:active{transform:scale(.94)}
@@ -135,7 +135,7 @@ button svg{width:22px;height:22px;flex:none}
 <section id="camv" class="scr" hidden>
   <div class="bar"><button id="cClose">Fechar</button><h2 id="cMsg">Procurando a folha…</h2><button id="torch" aria-pressed="false" aria-label="Lanterna" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg></button></div>
   <div class="stage" id="cStage"><div id="cwrap"><video id="vid" playsinline muted autoplay></video><svg id="vs" viewBox="0 0 1 1" preserveAspectRatio="none"></svg></div></div>
-  <div class="shbar"><span id="cCount"></span><button id="shut" aria-label="Fotografar"></button><button id="cGal">Galeria</button></div>
+  <div class="shbar"><button id="cHD">Câmera HD</button><button id="shut" aria-label="Fotografar"></button><button id="cGal">Galeria</button></div>
 </section>
 
 <style>
@@ -151,7 +151,7 @@ button svg{width:22px;height:22px;flex:none}
 <script>
 {
 const $=id=>document.getElementById(id);
-const MAXW=2400;
+const MAXW=3200;
 let pages=[],queue=[],src=null,quad=null,warped=null,cur=null,db=null,afterAdd=null;
 let filt='doc';try{filt=localStorage.getItem('scan.filt')||'doc'}catch(e){}
 const clamp=(v,a,b)=>v<a?a:v>b?b:v;
@@ -258,7 +258,7 @@ function solve(A){const n=8;for(let c=0;c<n;c++){let p=c;for(let r=c+1;r<n;r++)i
 function homography(a,b){const A=[];for(let i=0;i<4;i++){const x=a[i].x,y=a[i].y,u=b[i].x,v=b[i].y;A.push([x,y,1,0,0,0,-u*x,-u*y,u]);A.push([0,0,0,x,y,1,-v*x,-v*y,v])}return solve(A)}
 function warp(c,q0){
   const q=orderQuad(q0),d=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
-  let W=Math.max(d(q[0],q[1]),d(q[3],q[2])),H=Math.max(d(q[0],q[3]),d(q[1],q[2]));const s=Math.min(1,MAXW/Math.max(W,H,1));
+  let W=Math.max(d(q[0],q[1]),d(q[3],q[2])),H=Math.max(d(q[0],q[3]),d(q[1],q[2]));const L0=Math.max(W,H,1),s=Math.min(MAXW/L0,Math.max(1,2200/L0));
   W=Math.max(16,Math.round(W*s));H=Math.max(16,Math.round(H*s));
   const h=homography([{x:0,y:0},{x:W,y:0},{x:W,y:H},{x:0,y:H}],q);
   const sw=c.width,sh=c.height,sd=c.getContext('2d',{willReadFrequently:true}).getImageData(0,0,sw,sh).data;
@@ -306,7 +306,7 @@ function applyFilter(c,mode){
   const k=.22,R=128,edge=Math.round(L*.012);
   for(let y=0;y<H;y++)for(let xx=0;xx<W;xx++){const i=y*W+xx,j=i*4;let v;
     if(xx<edge||y<edge||xx>=W-edge||y>=H-edge)v=255;
-    else{const mm=m[i],sd=Math.sqrt(Math.max(0,q[i]-mm*mm)),T=Math.min(mm*(1+k*(sd/R-1)),.86*255);v=255*clamp((g[i]-T)/14+.5,0,1)}
+    else{const mm=m[i],sd=Math.sqrt(Math.max(0,q[i]-mm*mm)),T=Math.min(mm*(1+k*(sd/R-1)),.86*255);v=255*clamp((g[i]-T)/30+.55,0,1)}
     d[j]=d[j+1]=d[j+2]=v}
   /* apaga manchas escuras grudadas na borda (fundo/sombra que sobrou do recorte) */
   const bx=Math.round(W*.045),by=Math.round(H*.045),inBand=(xx,y)=>xx<bx||y<by||xx>=W-bx||y>=H-by,vis=new Uint8Array(n),st=new Int32Array(n);let sp=0;
@@ -323,7 +323,7 @@ const fc=$('fc');
 async function renderFilt(){busy(true,'Limpando…');await nextFrame();
   cur=applyFilter(warped,filt);fc.width=cur.width;fc.height=cur.height;fc.getContext('2d').drawImage(cur,0,0);fitFilt();
   for(const b of document.querySelectorAll('#chips button'))b.setAttribute('aria-pressed',String(b.dataset.f===filt));
-  $('fTitle').textContent='Página '+(pages.length+1);busy(false)}
+  $('fTitle').innerHTML='Página '+(pages.length+1)+'<small style="display:block;font:600 12px Inter,sans-serif;color:#9a9a9a;margin-top:3px">'+warped.width+' × '+warped.height+' px</small>';busy(false)}
 function fitFilt(){if(!cur)return;const st=$('fStage'),s=Math.min((st.clientWidth-24)/cur.width,(st.clientHeight-24)/cur.height);fc.style.width=Math.floor(cur.width*s)+'px';fc.style.height=Math.floor(cur.height*s)+'px'}
 $('chips').onclick=e=>{const b=e.target.closest('button');if(!b)return;filt=b.dataset.f;try{localStorage.setItem('scan.filt',filt)}catch(_){}renderFilt()};
 $('rL').onclick=()=>{warped=rot(warped,-1);renderFilt()};
@@ -404,7 +404,6 @@ async function openCamera(){
   const tr=stream.getVideoTracks()[0],caps=tr.getCapabilities?tr.getCapabilities():{};
   $('torch').hidden=!caps.torch;torchOn=false;$('torch').setAttribute('aria-pressed','false');
   try{if(caps.focusMode&&caps.focusMode.includes('continuous'))await tr.applyConstraints({advanced:[{focusMode:'continuous'}]})}catch(_){}
-  $('cCount').textContent=pages.length?pages.length+(pages.length>1?' páginas':' página'):'';
   liveQ=null;miss=0;busy(false);show('camv');fitCam();loop()}
 function loop(){
   clearTimeout(camTimer);if(!stream)return;
@@ -422,11 +421,19 @@ function drawLive(){
   const P=liveQ.map(p=>p.x.toFixed(4)+','+p.y.toFixed(4)).join(' ');
   vs.innerHTML=`<polygon points="${P}" fill="rgba(184,245,208,.28)" stroke="#2fd47f" stroke-width="3" vector-effect="non-scaling-stroke" stroke-linejoin="round"/>`;
   m.textContent='Folha encontrada';m.className='ok'}
+let lowRes=false;
 async function grabPhoto(){
-  const tr=stream.getVideoTracks()[0];
-  if(window.ImageCapture){try{const ic=new ImageCapture(tr),tm=new Promise((_,j)=>setTimeout(()=>j(new Error('tempo')),6000));
-    let blob;try{blob=await Promise.race([ic.takePhoto({fillLightMode:torchOn?'flash':'off'}),tm])}catch(e){blob=await Promise.race([ic.takePhoto(),tm])}
-    let c=await loadImage(blob);if((vid.videoHeight>vid.videoWidth)!==(c.height>c.width))c=rot(c,1);return c}catch(e){}}
+  const tr=stream.getVideoTracks()[0];lowRes=false;
+  if(window.ImageCapture){try{
+    const ic=new ImageCapture(tr),tm=()=>new Promise((_,j)=>setTimeout(()=>j(new Error('tempo')),12000));
+    let pc=null;try{pc=await ic.getPhotoCapabilities()}catch(_){}
+    const o={};
+    if(pc&&pc.imageWidth&&pc.imageWidth.max){o.imageWidth=pc.imageWidth.max;o.imageHeight=pc.imageHeight.max}
+    const fl=torchOn?'flash':'off';if(pc&&pc.fillLightMode&&pc.fillLightMode.includes(fl))o.fillLightMode=fl;
+    let blob;try{blob=await Promise.race([ic.takePhoto(o),tm()])}catch(e){blob=await Promise.race([ic.takePhoto(),tm()])}
+    let c=await loadImage(blob);if((vid.videoHeight>vid.videoWidth)!==(c.height>c.width))c=rot(c,1);
+    if(Math.max(c.width,c.height)>=Math.max(vid.videoWidth,vid.videoHeight))return c}catch(e){}}
+  lowRes=Math.max(vid.videoWidth,vid.videoHeight)<2500;
   const c=document.createElement('canvas');c.width=vid.videoWidth;c.height=vid.videoHeight;c.getContext('2d',{willReadFrequently:true}).drawImage(vid,0,0);return c}
 $('shut').onclick=async()=>{
   if(!stream)return;busy(true,'Fotografando…');clearTimeout(camTimer);
@@ -437,9 +444,11 @@ $('shut').onclick=async()=>{
   quad=q||full(src,.03);drawEdit();
   if(q){busy(true,'Endireitando…');await nextFrame();try{warped=warp(src,quad)}catch(e){warped=null}}
   busy(false);
-  if(q&&warped){show('filt');renderFilt()}else show('edit')};
+  if(q&&warped){show('filt');renderFilt()}else show('edit');
+  if(lowRes)toast('Foto em resolução baixa. Para mais nitidez, use o botão Câmera HD.')};
 $('cClose').onclick=()=>{stopCam();show('home')};
 $('cGal').onclick=()=>{stopCam();show('home');$('gal').click()};
+$('cHD').onclick=()=>{stopCam();show('home');$('cam').click()};
 $('torch').onclick=async()=>{if(!stream)return;torchOn=!torchOn;try{await stream.getVideoTracks()[0].applyConstraints({advanced:[{torch:torchOn}]})}catch(e){torchOn=false}$('torch').setAttribute('aria-pressed',String(torchOn))};
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&stream){stopCam();show('home')}});
 
