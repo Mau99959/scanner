@@ -297,7 +297,7 @@ function applyFilter(c,mode){
   if(mode==='cor'){const bg=[0,1,2].map(k=>bgGrid(i=>d[i*4+k],W,H,B));
     for(let y=0;y<H;y++)for(let xx=0;xx<W;xx++){const j=(y*W+xx)*4;for(let k=0;k<3;k++)d[j+k]=255*clamp((d[j+k]/bg[k](xx,y)-.12)/.8,0,1)}
     x.putImageData(id,0,0);return o}
-  const g=new Float32Array(n);for(let i=0;i<n;i++)g[i]=d[i*4]*.299+d[i*4+1]*.587+d[i*4+2]*.114;
+  const g=new Float32Array(n);for(let i=0;i<n;i++){const R=d[i*4],G=d[i*4+1],Bl=d[i*4+2],lum=R*.299+G*.587+Bl*.114,mn=R<G?(R<Bl?R:Bl):(G<Bl?G:Bl);g[i]=mode==='doc'?lum*.45+mn*.55:lum}
   const bg=bgGrid(i=>g[i],W,H,B);
   for(let y=0;y<H;y++)for(let xx=0;xx<W;xx++){const i=y*W+xx;g[i]=255*Math.min(1.05,g[i]/bg(xx,y))}
   if(mode==='gray'){for(let i=0;i<n;i++){const v=255*clamp((g[i]/255-.2)/.72,0,1),j=i*4;d[j]=d[j+1]=d[j+2]=v}x.putImageData(id,0,0);return o}
@@ -311,7 +311,7 @@ function applyFilter(c,mode){
     else{const mm=m[i],sd=Math.sqrt(Math.max(0,q[i]-mm*mm)),T=Math.min(mm*(1+k*(sd/R-1)),.86*255);v=255*clamp((g[i]-T)/30+.55,0,1)}
     d[j]=d[j+1]=d[j+2]=v}
   /* apaga manchas escuras grudadas na borda (fundo/sombra que sobrou do recorte) */
-  const bx=Math.round(W*.045),by=Math.round(H*.045),inBand=(xx,y)=>xx<bx||y<by||xx>=W-bx||y>=H-by,vis=new Uint8Array(n),st=new Int32Array(n);let sp=0;
+  const bx=Math.round(W*.022),by=Math.round(H*.022),inBand=(xx,y)=>xx<bx||y<by||xx>=W-bx||y>=H-by,vis=new Uint8Array(n),st=new Int32Array(n);let sp=0;
   const seed=i=>{if(!vis[i]&&d[i*4]<128){vis[i]=1;st[sp++]=i}};
   for(let xx=edge;xx<W-edge;xx++){seed(edge*W+xx);seed((H-edge-1)*W+xx)}
   for(let y=edge;y<H-edge;y++){seed(y*W+edge);seed(y*W+W-edge-1)}
