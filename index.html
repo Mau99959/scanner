@@ -290,6 +290,16 @@ function bgGrid(get,W,H,B){const gw=Math.ceil(W/B),gh=Math.ceil(H/B);let G=new F
   return(x,y)=>{let fx=(x+.5)/B-.5,fy=(y+.5)/B-.5;fx=fx<0?0:fx>gw-1?gw-1:fx;fy=fy<0?0:fy>gh-1?gh-1:fy;
     const x0=fx|0,y0=fy|0,x1=x0+1<gw?x0+1:x0,y1=y0+1<gh?y0+1:y0,ax=fx-x0,ay=fy-y0,
     a=G[y0*gw+x0]+(G[y0*gw+x1]-G[y0*gw+x0])*ax,b=G[y1*gw+x0]+(G[y1*gw+x1]-G[y1*gw+x0])*ax,r=a+(b-a)*ay;return r<8?8:r}}
+function trimSlivers(d,W,H){
+  const K=Math.max(6,Math.round(Math.max(W,H)*.006)),lim=.002;
+  const col=x=>{let c=0,t=0;for(let y=0;y<H;y+=2){t++;if(d[(y*W+x)*4]<160)c++}return c/t};
+  const row=y=>{let c=0,t=0;for(let x=0;x<W;x+=2){t++;if(d[(y*W+x)*4]<160)c++}return c/t};
+  const find=(f,band)=>{let k=0;while(k<band&&f(k)<lim)k++;if(k>=band)return 0;let run=0;
+    for(let j=k;j<band;j++){if(f(j)<lim){if(++run>=K)return j-K+1}else run=0}return 0};
+  const bw=Math.round(W*.035),bh=Math.round(H*.035);
+  const L=find(k=>col(k),bw),R=find(k=>col(W-1-k),bw),T=find(k=>row(k),bh),B=find(k=>row(H-1-k),bh);
+  const white=(x0,x1,y0,y1)=>{for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++){const j=(y*W+x)*4;d[j]=d[j+1]=d[j+2]=255}};
+  if(L)white(0,L,0,H);if(R)white(W-R,W,0,H);if(T)white(0,W,0,T);if(B)white(0,W,H-B,H)}
 function applyFilter(c,mode){
   const W=c.width,H=c.height,o=document.createElement('canvas');o.width=W;o.height=H;const x=o.getContext('2d',{willReadFrequently:true});x.drawImage(c,0,0);
   if(mode==='orig')return o;
@@ -300,7 +310,7 @@ function applyFilter(c,mode){
   const g=new Float32Array(n);for(let i=0;i<n;i++){const R=d[i*4],G=d[i*4+1],Bl=d[i*4+2],lum=R*.299+G*.587+Bl*.114,mn=R<G?(R<Bl?R:Bl):(G<Bl?G:Bl);g[i]=mode==='doc'?lum*.45+mn*.55:lum}
   const bg=bgGrid(i=>g[i],W,H,B);
   for(let y=0;y<H;y++)for(let xx=0;xx<W;xx++){const i=y*W+xx;g[i]=255*Math.min(1.05,g[i]/bg(xx,y))}
-  if(mode==='gray'){for(let i=0;i<n;i++){const v=255*clamp((g[i]/255-.2)/.72,0,1),j=i*4;d[j]=d[j+1]=d[j+2]=v}x.putImageData(id,0,0);return o}
+  if(mode==='gray'){for(let i=0;i<n;i++){const v=255*clamp((g[i]/255-.2)/.72,0,1),j=i*4;d[j]=d[j+1]=d[j+2]=v}trimSlivers(d,W,H);x.putImageData(id,0,0);return o}
   /* Documento: limiar adaptativo (Sauvola) sobre a imagem já sem sombras */
   const r=Math.max(7,Math.round(L/90)),tmp=new Float32Array(n),m=new Float32Array(n),q=new Float32Array(n);
   for(let i=0;i<n;i++)q[i]=g[i]*g[i];
@@ -317,7 +327,7 @@ function applyFilter(c,mode){
   for(let y=edge;y<H-edge;y++){seed(y*W+edge);seed(y*W+W-edge-1)}
   while(sp){const p=st[--sp],px=p%W,py=(p/W)|0;if(!inBand(px,py))continue;const j=p*4;d[j]=d[j+1]=d[j+2]=255;
     if(px>0)seed(p-1);if(px<W-1)seed(p+1);if(py>0)seed(p-W);if(py<H-1)seed(p+W)}
-  x.putImageData(id,0,0);return o}
+  trimSlivers(d,W,H);x.putImageData(id,0,0);return o}
 function rot(c,dir){const o=document.createElement('canvas');o.width=c.height;o.height=c.width;const x=o.getContext('2d');x.translate(o.width/2,o.height/2);x.rotate(dir*Math.PI/2);x.drawImage(c,-c.width/2,-c.height/2);return o}
 
 /* ---------- tela de limpeza ---------- */
