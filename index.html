@@ -162,29 +162,41 @@ async function nextInQueue(){
 function full(c,m){const W=c.width,H=c.height,a=W*m,b=H*m;return[{x:a,y:b},{x:W-a,y:b},{x:W-a,y:H-b},{x:a,y:H-b}]}
 function detect(c){
   const sc=Math.min(1,400/Math.max(c.width,c.height));const w=Math.max(1,Math.round(c.width*sc)),h=Math.max(1,Math.round(c.height*sc));
-  const t=document.createElement('canvas');t.width=w;t.height=h;const x=t.getContext('2d',{willReadFrequently:true});x.filter='blur(2px)';x.drawImage(c,0,0,w,h);
-  const d=x.getImageData(0,0,w,h).data,n=w*h,g=new Uint8Array(n),hist=new Uint32Array(256);
-  for(let i=0;i<n;i++){const v=(d[i*4]*77+d[i*4+1]*150+d[i*4+2]*29)>>8;g[i]=v;hist[v]++}
-  let sum=0;for(let i=0;i<256;i++)sum+=i*hist[i];
-  let sB=0,wB=0,best=-1,th=128;
-  for(let i=0;i<256;i++){wB+=hist[i];if(!wB)continue;const wF=n-wB;if(!wF)break;sB+=i*hist[i];const mB=sB/wB,mF=(sum-sB)/wF,v=wB*wF*((mB-mF)**2);if(v>best){best=v;th=i}}
-  const vis=new Uint8Array(n),st=new Int32Array(n);let bestA=0,pts=null;
-  for(let s0=0;s0<n;s0++){
-    if(vis[s0]||g[s0]<=th)continue;
-    let sp=0,a=0,tl=1e9,br=-1e9,tr=-1e9,bl=1e9,TL=0,BR=0,TR=0,BL=0;st[sp++]=s0;vis[s0]=1;
-    while(sp){const p=st[--sp];a++;const px=p%w,py=(p/w)|0,s1=px+py,s2=px-py;
-      if(s1<tl){tl=s1;TL=p}if(s1>br){br=s1;BR=p}if(s2>tr){tr=s2;TR=p}if(s2<bl){bl=s2;BL=p}
-      if(px>0&&!vis[p-1]&&g[p-1]>th){vis[p-1]=1;st[sp++]=p-1}
-      if(px<w-1&&!vis[p+1]&&g[p+1]>th){vis[p+1]=1;st[sp++]=p+1}
-      if(py>0&&!vis[p-w]&&g[p-w]>th){vis[p-w]=1;st[sp++]=p-w}
-      if(py<h-1&&!vis[p+w]&&g[p+w]>th){vis[p+w]=1;st[sp++]=p+w}}
-    if(a>bestA){bestA=a;pts=[TL,TR,BR,BL]}
-  }
-  if(!pts||bestA<n*.12)return full(c,.06);
-  if(bestA>n*.97)return full(c,0);
-  const q=pts.map(p=>({x:(p%w+.5)/sc,y:(((p/w)|0)+.5)/sc})),cx=q.reduce((s,p)=>s+p.x,0)/4,cy=q.reduce((s,p)=>s+p.y,0)/4;
-  return q.map(p=>({x:clamp(cx+(p.x-cx)*.985,0,c.width),y:clamp(cy+(p.y-cy)*.985,0,c.height)}));
+  const t=document.createElement('canvas');t.width=w;t.height=h;const x=t.getContext('2d',{willReadFrequently:true});x.filter='blur(1px)';x.drawImage(c,0,0,w,h);
+  const d=x.getImageData(0,0,w,h).data,n=w*h,g=new Float32Array(n);
+  for(let i=0;i<n;i++)g[i]=d[i*4]*.299+d[i*4+1]*.587+d[i*4+2]*.114;
+  /* 1) sombra removida: papel fica branco, com um anel escuro em volta da folha */
+  const bg=bgGrid(i=>g[i],w,h,4),m=new Uint8Array(n);let cnt=0;
+  for(let y=0;y<h;y++)for(let xx=0;xx<w;xx++){const i=y*w+xx;if(g[i]>40&&g[i]/bg(xx,y)>.7){m[i]=1;cnt++}}
+  let r=bigBlob(m,w,h,true);
+  /* 2) reserva: limiar global (Otsu) */
+  if(!r||r.a<n*.15||r.a>n*.97){const hist=new Uint32Array(256);for(let i=0;i<n;i++)hist[g[i]|0]++;
+    let sum=0;for(let i=0;i<256;i++)sum+=i*hist[i];let sB=0,wB=0,best=-1,th=128;
+    for(let i=0;i<256;i++){wB+=hist[i];if(!wB)continue;const wF=n-wB;if(!wF)break;sB+=i*hist[i];const mB=sB/wB,mF=(sum-sB)/wF,v=wB*wF*((mB-mF)**2);if(v>best){best=v;th=i}}
+    for(let i=0;i<n;i++)m[i]=g[i]>th?1:0;const r2=bigBlob(m,w,h,false);if(r2&&(!r||r2.a>=n*.15&&r2.a<=n*.97))r=r2}
+  if(!r||r.a<n*.12)return full(c,.06);
+  if(r.a>n*.97)return full(c,0);
+  const q=r.pts.map(p=>({x:(p%w+.5)/sc,y:(((p/w)|0)+.5)/sc})),cx=q.reduce((s,p)=>s+p.x,0)/4,cy=q.reduce((s,p)=>s+p.y,0)/4;
+  return q.map(p=>({x:clamp(cx+(p.x-cx)*.99,0,c.width),y:clamp(cy+(p.y-cy)*.99,0,c.height)}));
 }
+function bigBlob(m,w,h,center){
+  const n=w*h,vis=new Uint8Array(n),st=new Int32Array(n);let best=null;
+  const cx0=w*.3,cx1=w*.7,cy0=h*.3,cy1=h*.7;
+  for(let s0=0;s0<n;s0++){
+    if(vis[s0]||!m[s0])continue;
+    let sp=0,a=0,mid=0,tl=1e9,br=-1e9,tr=-1e9,bl=1e9,TL=0,BR=0,TR=0,BL=0,edge=0;st[sp++]=s0;vis[s0]=1;
+    while(sp){const p=st[--sp];a++;const px=p%w,py=(p/w)|0,s1=px+py,s2=px-py;
+      if(px>cx0&&px<cx1&&py>cy0&&py<cy1)mid++;
+      if(px===0||py===0||px===w-1||py===h-1)edge++;
+      if(s1<tl){tl=s1;TL=p}if(s1>br){br=s1;BR=p}if(s2>tr){tr=s2;TR=p}if(s2<bl){bl=s2;BL=p}
+      if(px>0&&!vis[p-1]&&m[p-1]){vis[p-1]=1;st[sp++]=p-1}
+      if(px<w-1&&!vis[p+1]&&m[p+1]){vis[p+1]=1;st[sp++]=p+1}
+      if(py>0&&!vis[p-w]&&m[p-w]){vis[p-w]=1;st[sp++]=p-w}
+      if(py<h-1&&!vis[p+w]&&m[p+w]){vis[p+w]=1;st[sp++]=p+w}}
+    const score=center?(mid>0?a:0)-(edge>(w+h)*.6?a:0):a;
+    if(score>0&&(!best||score>best.score))best={a,score,pts:[TL,TR,BR,BL]}
+  }
+  return best}
 
 /* ---------- tela de cantos ---------- */
 const ec=$('ec'),es=$('es'),lp=$('loupe');
@@ -244,22 +256,45 @@ function warp(c,q0){
 function gridOp(G,w,h,op){const o=new Float32Array(G.length);for(let y=0;y<h;y++)for(let x=0;x<w;x++){let s=0,c=0,m=0;
   for(let j=-1;j<=1;j++){const Y=y+j;if(Y<0||Y>=h)continue;for(let i=-1;i<=1;i++){const X=x+i;if(X<0||X>=w)continue;const v=G[Y*w+X];s+=v;c++;if(v>m)m=v}}
   o[y*w+x]=op==='max'?m:s/c}return o}
+function boxBlur(a,W,H,r,tmp,out){
+  for(let y=0;y<H;y++){const o=y*W;let s=0;for(let i=-r;i<=r;i++)s+=a[o+clamp(i,0,W-1)];
+    for(let x=0;x<W;x++){tmp[o+x]=s/(2*r+1);s+=a[o+Math.min(x+r+1,W-1)]-a[o+Math.max(x-r,0)]}}
+  for(let x=0;x<W;x++){let s=0;for(let i=-r;i<=r;i++)s+=tmp[clamp(i,0,H-1)*W+x];
+    for(let y=0;y<H;y++){out[y*W+x]=s/(2*r+1);s+=tmp[Math.min(y+r+1,H-1)*W+x]-tmp[Math.max(y-r,0)*W+x]}}
+  return out}
+function bgGrid(get,W,H,B){const gw=Math.ceil(W/B),gh=Math.ceil(H/B);let G=new Float32Array(gw*gh);
+  for(let y=0;y<H;y++){const gy=((y/B)|0)*gw;for(let x=0;x<W;x++){const v=get(y*W+x),gi=gy+((x/B)|0);if(v>G[gi])G[gi]=v}}
+  G=gridOp(G,gw,gh,'max');G=gridOp(G,gw,gh,'avg');G=gridOp(G,gw,gh,'avg');
+  return(x,y)=>{let fx=(x+.5)/B-.5,fy=(y+.5)/B-.5;fx=fx<0?0:fx>gw-1?gw-1:fx;fy=fy<0?0:fy>gh-1?gh-1:fy;
+    const x0=fx|0,y0=fy|0,x1=x0+1<gw?x0+1:x0,y1=y0+1<gh?y0+1:y0,ax=fx-x0,ay=fy-y0,
+    a=G[y0*gw+x0]+(G[y0*gw+x1]-G[y0*gw+x0])*ax,b=G[y1*gw+x0]+(G[y1*gw+x1]-G[y1*gw+x0])*ax,r=a+(b-a)*ay;return r<8?8:r}}
 function applyFilter(c,mode){
   const W=c.width,H=c.height,o=document.createElement('canvas');o.width=W;o.height=H;const x=o.getContext('2d',{willReadFrequently:true});x.drawImage(c,0,0);
   if(mode==='orig')return o;
-  const id=x.getImageData(0,0,W,H),d=id.data,n=W*H,B=Math.max(8,Math.round(Math.max(W,H)/48)),gw=Math.ceil(W/B),gh=Math.ceil(H/B),color=mode==='cor';
-  let g=null;if(!color){g=new Float32Array(n);for(let i=0;i<n;i++)g[i]=d[i*4]*.299+d[i*4+1]*.587+d[i*4+2]*.114}
-  const grids=[];
-  for(let k=0;k<(color?3:1);k++){let G=new Float32Array(gw*gh);
-    for(let y=0;y<H;y++){const gy=((y/B)|0)*gw;for(let xx=0;xx<W;xx++){const v=color?d[(y*W+xx)*4+k]:g[y*W+xx],gi=gy+((xx/B)|0);if(v>G[gi])G[gi]=v}}
-    G=gridOp(G,gw,gh,'max');G=gridOp(G,gw,gh,'avg');G=gridOp(G,gw,gh,'avg');grids.push(G)}
-  const bg=(G,xx,y)=>{let fx=(xx+.5)/B-.5,fy=(y+.5)/B-.5;fx=fx<0?0:fx>gw-1?gw-1:fx;fy=fy<0?0:fy>gh-1?gh-1:fy;
-    const x0=fx|0,y0=fy|0,x1=x0+1<gw?x0+1:x0,y1=y0+1<gh?y0+1:y0,ax=fx-x0,ay=fy-y0,
-    a=G[y0*gw+x0]+(G[y0*gw+x1]-G[y0*gw+x0])*ax,b=G[y1*gw+x0]+(G[y1*gw+x1]-G[y1*gw+x0])*ax,r=a+(b-a)*ay;return r<8?8:r};
-  for(let y=0;y<H;y++)for(let xx=0;xx<W;xx++){const i=y*W+xx,j=i*4;
-    if(mode==='doc'){const t=clamp((g[i]/bg(grids[0],xx,y)-.5)/.4,0,1),v=255*t*t*(3-2*t);d[j]=d[j+1]=d[j+2]=v}
-    else if(mode==='gray'){const v=255*clamp((g[i]/bg(grids[0],xx,y)-.2)/.73,0,1);d[j]=d[j+1]=d[j+2]=v}
-    else for(let k=0;k<3;k++)d[j+k]=255*clamp((d[j+k]/bg(grids[k],xx,y)-.12)/.8,0,1)}
+  const id=x.getImageData(0,0,W,H),d=id.data,n=W*H,L=Math.max(W,H),B=Math.max(6,Math.round(L/70));
+  if(mode==='cor'){const bg=[0,1,2].map(k=>bgGrid(i=>d[i*4+k],W,H,B));
+    for(let y=0;y<H;y++)for(let xx=0;xx<W;xx++){const j=(y*W+xx)*4;for(let k=0;k<3;k++)d[j+k]=255*clamp((d[j+k]/bg[k](xx,y)-.12)/.8,0,1)}
+    x.putImageData(id,0,0);return o}
+  const g=new Float32Array(n);for(let i=0;i<n;i++)g[i]=d[i*4]*.299+d[i*4+1]*.587+d[i*4+2]*.114;
+  const bg=bgGrid(i=>g[i],W,H,B);
+  for(let y=0;y<H;y++)for(let xx=0;xx<W;xx++){const i=y*W+xx;g[i]=255*Math.min(1.05,g[i]/bg(xx,y))}
+  if(mode==='gray'){for(let i=0;i<n;i++){const v=255*clamp((g[i]/255-.2)/.72,0,1),j=i*4;d[j]=d[j+1]=d[j+2]=v}x.putImageData(id,0,0);return o}
+  /* Documento: limiar adaptativo (Sauvola) sobre a imagem já sem sombras */
+  const r=Math.max(7,Math.round(L/90)),tmp=new Float32Array(n),m=new Float32Array(n),q=new Float32Array(n);
+  for(let i=0;i<n;i++)q[i]=g[i]*g[i];
+  boxBlur(g,W,H,r,tmp,m);boxBlur(q,W,H,r,tmp,q);
+  const k=.22,R=128,edge=Math.round(L*.012);
+  for(let y=0;y<H;y++)for(let xx=0;xx<W;xx++){const i=y*W+xx,j=i*4;let v;
+    if(xx<edge||y<edge||xx>=W-edge||y>=H-edge)v=255;
+    else{const mm=m[i],sd=Math.sqrt(Math.max(0,q[i]-mm*mm)),T=Math.min(mm*(1+k*(sd/R-1)),.86*255);v=255*clamp((g[i]-T)/14+.5,0,1)}
+    d[j]=d[j+1]=d[j+2]=v}
+  /* apaga manchas escuras grudadas na borda (fundo/sombra que sobrou do recorte) */
+  const bx=Math.round(W*.045),by=Math.round(H*.045),inBand=(xx,y)=>xx<bx||y<by||xx>=W-bx||y>=H-by,vis=new Uint8Array(n),st=new Int32Array(n);let sp=0;
+  const seed=i=>{if(!vis[i]&&d[i*4]<128){vis[i]=1;st[sp++]=i}};
+  for(let xx=edge;xx<W-edge;xx++){seed(edge*W+xx);seed((H-edge-1)*W+xx)}
+  for(let y=edge;y<H-edge;y++){seed(y*W+edge);seed(y*W+W-edge-1)}
+  while(sp){const p=st[--sp],px=p%W,py=(p/W)|0;if(!inBand(px,py))continue;const j=p*4;d[j]=d[j+1]=d[j+2]=255;
+    if(px>0)seed(p-1);if(px<W-1)seed(p+1);if(py>0)seed(p-W);if(py<H-1)seed(p+W)}
   x.putImageData(id,0,0);return o}
 function rot(c,dir){const o=document.createElement('canvas');o.width=c.height;o.height=c.width;const x=o.getContext('2d');x.translate(o.width/2,o.height/2);x.rotate(dir*Math.PI/2);x.drawImage(c,-c.width/2,-c.height/2);return o}
 
