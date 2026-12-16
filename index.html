@@ -38,6 +38,7 @@ button svg{width:22px;height:22px;flex:none}
 .cap{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:10px;margin:18px 0 8px}
 .cap button{min-height:96px;flex-direction:column;font-size:17px;border-radius:20px}
 .cap button svg{width:32px;height:32px}
+.cap .live{grid-column:1/-1;min-height:46px;flex-direction:row;font-size:14px;border-radius:14px;color:var(--mut)}
 #empty{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:14px;padding:16px 8px 24px;color:var(--mut)}
 #empty svg{width:min(62vw,260px);height:auto}
 #empty b{color:var(--ink);font-size:18px}
@@ -58,6 +59,7 @@ button svg{width:22px;height:22px;flex:none}
   <div class="cap">
     <button class="pri" id="bCam"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 8h4l2-3h6l2 3h4v12H3z"/><circle cx="12" cy="13.5" r="3.8"/></svg>Fotografar</button>
     <button id="bGal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m3 17 5-5 4 4 3-3 6 6"/><circle cx="16" cy="9" r="1.6"/></svg>Da galeria</button>
+    <button id="bLive" class="live">Câmera ao vivo (contorno na tela, menos nitidez)</button>
   </div>
   <div id="empty">
     <svg viewBox="0 0 260 220" aria-hidden="true">
@@ -334,7 +336,7 @@ async function addPage(){busy(true,'Salvando página…');
   pages.push({id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),blob,w:cur.width,h:cur.height,url:URL.createObjectURL(blob)});
   await persist();renderPages();busy(false);warped=cur=src=null;toast('Página '+pages.length+' adicionada')}
 $('fAdd').onclick=async()=>{await addPage();nextInQueue()};
-$('fMore').onclick=async()=>{await addPage();if(queue.length)nextInQueue();else openCamera()};
+$('fMore').onclick=async()=>{await addPage();if(queue.length)nextInQueue();else $('cam').click()};
 
 /* ---------- lista de páginas ---------- */
 function renderPages(){
@@ -455,7 +457,8 @@ $('torch').onclick=async()=>{if(!stream)return;torchOn=!torchOn;try{await stream
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&stream){stopCam();show('home')}});
 
 /* ---------- entrada ---------- */
-$('bCam').onclick=()=>openCamera();
+$('bCam').onclick=()=>$('cam').click();
+$('bLive').onclick=()=>openCamera();
 $('bGal').onclick=()=>$('gal').click();
 for(const id of ['cam','gal'])$(id).onchange=e=>{queue.push(...e.target.files);e.target.value='';if(src===null&&$('edit').hidden&&$('filt').hidden)nextInQueue()};
 addEventListener('resize',()=>{if(!$('edit').hidden){fitEdit();renderQuad()}if(!$('filt').hidden)fitFilt();if(!$('camv').hidden)fitCam()});
