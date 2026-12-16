@@ -119,6 +119,26 @@ button svg{width:22px;height:22px;flex:none}
 </section>
 
 <style>
+#cwrap{position:relative}
+#vid,#vs{position:absolute;inset:0;width:100%;height:100%;display:block}
+#vid{object-fit:fill;background:#000}
+#cMsg{font-size:17px}
+#cMsg.ok{color:var(--go)}
+#torch{width:48px;padding:0}
+#torch[aria-pressed=true]{background:var(--mint);color:var(--mk)}
+.shbar{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:12px;padding:14px 16px 18px}
+.shbar #cCount{color:#aaa;font-weight:600;font-size:14px}
+.shbar #cGal{justify-self:end}
+#shut{width:78px;height:78px;border-radius:50%;background:#fff;border:6px solid #3a3a3a;box-shadow:0 0 0 3px #fff;padding:0}
+#shut:active{transform:scale(.94)}
+</style>
+<section id="camv" class="scr" hidden>
+  <div class="bar"><button id="cClose">Fechar</button><h2 id="cMsg">Procurando a folha…</h2><button id="torch" aria-pressed="false" aria-label="Lanterna" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg></button></div>
+  <div class="stage" id="cStage"><div id="cwrap"><video id="vid" playsinline muted autoplay></video><svg id="vs" viewBox="0 0 1 1" preserveAspectRatio="none"></svg></div></div>
+  <div class="shbar"><span id="cCount"></span><button id="shut" aria-label="Fotografar"></button><button id="cGal">Galeria</button></div>
+</section>
+
+<style>
 #busy{position:fixed;inset:0;background:#000b;display:grid;place-items:center;z-index:20;color:#fff;font-weight:600}
 #busy div{display:flex;flex-direction:column;align-items:center;gap:14px}
 #busy i{width:42px;height:42px;border-radius:50%;border:4px solid #fff3;border-top-color:var(--mint);animation:sp .8s linear infinite}
@@ -138,7 +158,7 @@ const clamp=(v,a,b)=>v<a?a:v>b?b:v;
 const nextFrame=()=>new Promise(r=>requestAnimationFrame(()=>setTimeout(r,30)));
 function busy(on,t){$('busy').hidden=!on;if(t)$('busyT').textContent=t}
 let tt;function toast(m){const t=$('toast');t.textContent=m;t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>{t.hidden=true},3000)}
-function show(id){for(const s of ['edit','filt'])$(s).hidden=s!==id;if(id==='edit'){fitEdit();renderQuad()}if(id==='filt')fitFilt()}
+function show(id){for(const s of ['edit','filt','camv'])$(s).hidden=s!==id;if(id==='edit'){fitEdit();renderQuad()}if(id==='filt')fitFilt()}
 
 /* ---------- armazenamento local (as páginas sobrevivem se o Chrome recarregar) ---------- */
 function openDB(){return new Promise(res=>{try{const r=indexedDB.open('scanner',1);r.onupgradeneeded=()=>r.result.createObjectStore('pages',{keyPath:'id'});r.onsuccess=()=>res(r.result);r.onerror=()=>res(null)}catch(e){res(null)}})}
@@ -160,7 +180,8 @@ async function nextInQueue(){
 
 /* ---------- detecção automática da folha ---------- */
 function full(c,m){const W=c.width,H=c.height,a=W*m,b=H*m;return[{x:a,y:b},{x:W-a,y:b},{x:W-a,y:H-b},{x:a,y:H-b}]}
-function detect(c){
+function detect(c){return detectRaw(c)||full(c,.03)}
+function detectRaw(c){
   const sc=Math.min(1,400/Math.max(c.width,c.height));const w=Math.max(1,Math.round(c.width*sc)),h=Math.max(1,Math.round(c.height*sc));
   const t=document.createElement('canvas');t.width=w;t.height=h;const x=t.getContext('2d',{willReadFrequently:true});x.filter='blur(1px)';x.drawImage(c,0,0,w,h);
   const d=x.getImageData(0,0,w,h).data,n=w*h,g=new Float32Array(n);
@@ -174,8 +195,7 @@ function detect(c){
     let sum=0;for(let i=0;i<256;i++)sum+=i*hist[i];let sB=0,wB=0,best=-1,th=128;
     for(let i=0;i<256;i++){wB+=hist[i];if(!wB)continue;const wF=n-wB;if(!wF)break;sB+=i*hist[i];const mB=sB/wB,mF=(sum-sB)/wF,v=wB*wF*((mB-mF)**2);if(v>best){best=v;th=i}}
     for(let i=0;i<n;i++)m[i]=g[i]>th?1:0;const r2=bigBlob(m,w,h,false);if(r2&&(!r||r2.a>=n*.15&&r2.a<=n*.97))r=r2}
-  if(!r||r.a<n*.12)return full(c,.06);
-  if(r.a>n*.97)return full(c,0);
+  if(!r||r.a<n*.12||r.a>n*.97)return null;
   const q=r.pts.map(p=>({x:(p%w+.5)/sc,y:(((p/w)|0)+.5)/sc})),cx=q.reduce((s,p)=>s+p.x,0)/4,cy=q.reduce((s,p)=>s+p.y,0)/4;
   return q.map(p=>({x:clamp(cx+(p.x-cx)*.99,0,c.width),y:clamp(cy+(p.y-cy)*.99,0,c.height)}));
 }
@@ -314,7 +334,7 @@ async function addPage(){busy(true,'Salvando página…');
   pages.push({id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),blob,w:cur.width,h:cur.height,url:URL.createObjectURL(blob)});
   await persist();renderPages();busy(false);warped=cur=src=null;toast('Página '+pages.length+' adicionada')}
 $('fAdd').onclick=async()=>{await addPage();nextInQueue()};
-$('fMore').onclick=async()=>{await addPage();if(queue.length)nextInQueue();else{show('home');$('cam').click()}};
+$('fMore').onclick=async()=>{await addPage();if(queue.length)nextInQueue();else openCamera()};
 
 /* ---------- lista de páginas ---------- */
 function renderPages(){
@@ -369,11 +389,65 @@ $('bShareImg').onclick=()=>run('Preparando…',async()=>share(imgFiles()));
 $('bSavePdf').onclick=()=>run('Gerando PDF…',async()=>{download(await pdfFile());toast('PDF salvo em Downloads')});
 $('bSaveImg').onclick=()=>run('Salvando…',async()=>{await downloadAll(imgFiles());toast('Fotos salvas em Downloads (aparecem na Galeria)')});
 
+/* ---------- câmera ao vivo com recorte em tempo real ---------- */
+const vid=$('vid'),vs=$('vs'),small=document.createElement('canvas');
+let stream=null,camTimer=0,liveQ=null,miss=0,torchOn=false;
+function stopCam(){clearTimeout(camTimer);if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;vid.srcObject=null}
+function fitCam(){const vw=vid.videoWidth,vh=vid.videoHeight;if(!vw)return;const st=$('cStage'),s=Math.min(st.clientWidth/vw,st.clientHeight/vh),w=$('cwrap');w.style.width=Math.floor(vw*s)+'px';w.style.height=Math.floor(vh*s)+'px'}
+async function openCamera(){
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){$('cam').click();return}
+  busy(true,'Abrindo câmera…');
+  try{stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:3840},height:{ideal:2160}}})}
+  catch(e){busy(false);toast('Câmera ao vivo bloqueada. Abrindo a câmera do celular.');$('cam').click();return}
+  vid.srcObject=stream;try{await vid.play()}catch(_){}
+  if(!vid.videoWidth)await new Promise(r=>{vid.onloadedmetadata=r;setTimeout(r,1500)});
+  const tr=stream.getVideoTracks()[0],caps=tr.getCapabilities?tr.getCapabilities():{};
+  $('torch').hidden=!caps.torch;torchOn=false;$('torch').setAttribute('aria-pressed','false');
+  try{if(caps.focusMode&&caps.focusMode.includes('continuous'))await tr.applyConstraints({advanced:[{focusMode:'continuous'}]})}catch(_){}
+  $('cCount').textContent=pages.length?pages.length+(pages.length>1?' páginas':' página'):'';
+  liveQ=null;miss=0;busy(false);show('camv');fitCam();loop()}
+function loop(){
+  clearTimeout(camTimer);if(!stream)return;
+  const vw=vid.videoWidth,vh=vid.videoHeight;
+  if(vw){const s=320/Math.max(vw,vh);small.width=Math.round(vw*s);small.height=Math.round(vh*s);
+    small.getContext('2d',{willReadFrequently:true}).drawImage(vid,0,0,small.width,small.height);
+    let q=null;try{q=detectRaw(small)}catch(_){}
+    if(q){const Q=q.map(p=>({x:p.x/small.width,y:p.y/small.height}));liveQ=liveQ?liveQ.map((p,i)=>({x:p.x+(Q[i].x-p.x)*.55,y:p.y+(Q[i].y-p.y)*.55})):Q;miss=0}
+    else if(++miss>4)liveQ=null;
+    drawLive()}
+  camTimer=setTimeout(loop,110)}
+function drawLive(){
+  const m=$('cMsg');
+  if(!liveQ){vs.innerHTML='';m.textContent='Procurando a folha…';m.className='';return}
+  const P=liveQ.map(p=>p.x.toFixed(4)+','+p.y.toFixed(4)).join(' ');
+  vs.innerHTML=`<polygon points="${P}" fill="rgba(184,245,208,.28)" stroke="#2fd47f" stroke-width="3" vector-effect="non-scaling-stroke" stroke-linejoin="round"/>`;
+  m.textContent='Folha encontrada';m.className='ok'}
+async function grabPhoto(){
+  const tr=stream.getVideoTracks()[0];
+  if(window.ImageCapture){try{const ic=new ImageCapture(tr),tm=new Promise((_,j)=>setTimeout(()=>j(new Error('tempo')),6000));
+    let blob;try{blob=await Promise.race([ic.takePhoto({fillLightMode:torchOn?'flash':'off'}),tm])}catch(e){blob=await Promise.race([ic.takePhoto(),tm])}
+    let c=await loadImage(blob);if((vid.videoHeight>vid.videoWidth)!==(c.height>c.width))c=rot(c,1);return c}catch(e){}}
+  const c=document.createElement('canvas');c.width=vid.videoWidth;c.height=vid.videoHeight;c.getContext('2d',{willReadFrequently:true}).drawImage(vid,0,0);return c}
+$('shut').onclick=async()=>{
+  if(!stream)return;busy(true,'Fotografando…');clearTimeout(camTimer);
+  const lq=liveQ;let c;try{c=await grabPhoto()}catch(e){c=null}
+  stopCam();if(!c){busy(false);show('home');toast('Não consegui tirar a foto.');return}
+  src=c;let q=null;try{q=detectRaw(src)}catch(_){}
+  if(!q&&lq)q=lq.map(p=>({x:p.x*src.width,y:p.y*src.height}));
+  quad=q||full(src,.03);drawEdit();
+  if(q){busy(true,'Endireitando…');await nextFrame();try{warped=warp(src,quad)}catch(e){warped=null}}
+  busy(false);
+  if(q&&warped){show('filt');renderFilt()}else show('edit')};
+$('cClose').onclick=()=>{stopCam();show('home')};
+$('cGal').onclick=()=>{stopCam();show('home');$('gal').click()};
+$('torch').onclick=async()=>{if(!stream)return;torchOn=!torchOn;try{await stream.getVideoTracks()[0].applyConstraints({advanced:[{torch:torchOn}]})}catch(e){torchOn=false}$('torch').setAttribute('aria-pressed',String(torchOn))};
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&stream){stopCam();show('home')}});
+
 /* ---------- entrada ---------- */
-$('bCam').onclick=()=>$('cam').click();
+$('bCam').onclick=()=>openCamera();
 $('bGal').onclick=()=>$('gal').click();
 for(const id of ['cam','gal'])$(id).onchange=e=>{queue.push(...e.target.files);e.target.value='';if(src===null&&$('edit').hidden&&$('filt').hidden)nextInQueue()};
-addEventListener('resize',()=>{if(!$('edit').hidden){fitEdit();renderQuad()}if(!$('filt').hidden)fitFilt()});
+addEventListener('resize',()=>{if(!$('edit').hidden){fitEdit();renderQuad()}if(!$('filt').hidden)fitFilt();if(!$('camv').hidden)fitCam()});
 
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 (async()=>{db=await openDB();const all=await tx('readonly',s=>s.getAll());
