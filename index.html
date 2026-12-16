@@ -174,7 +174,7 @@ async function nextInQueue(){
   const f=queue.shift();
   if(!f){show('home');return}
   busy(true,'Abrindo foto…');await nextFrame();
-  try{src=await loadImage(f);quad=detect(src);drawEdit();busy(false);show('edit')}
+  try{src=await loadImage(f);srcInfo=src.width+' × '+src.height+' px (arquivo)';quad=detect(src);drawEdit();busy(false);show('edit')}
   catch(e){busy(false);toast('Não consegui abrir essa imagem.');nextInQueue()}
 }
 
@@ -323,7 +323,7 @@ const fc=$('fc');
 async function renderFilt(){busy(true,'Limpando…');await nextFrame();
   cur=applyFilter(warped,filt);fc.width=cur.width;fc.height=cur.height;fc.getContext('2d').drawImage(cur,0,0);fitFilt();
   for(const b of document.querySelectorAll('#chips button'))b.setAttribute('aria-pressed',String(b.dataset.f===filt));
-  $('fTitle').innerHTML='Página '+(pages.length+1)+'<small style="display:block;font:600 12px Inter,sans-serif;color:#9a9a9a;margin-top:3px">'+warped.width+' × '+warped.height+' px</small>';busy(false)}
+  $('fTitle').innerHTML='Página '+(pages.length+1)+'<small style="display:block;font:600 12px Inter,sans-serif;color:#9a9a9a;margin-top:3px">'+'Foto: '+srcInfo+'</small>';busy(false)}
 function fitFilt(){if(!cur)return;const st=$('fStage'),s=Math.min((st.clientWidth-24)/cur.width,(st.clientHeight-24)/cur.height);fc.style.width=Math.floor(cur.width*s)+'px';fc.style.height=Math.floor(cur.height*s)+'px'}
 $('chips').onclick=e=>{const b=e.target.closest('button');if(!b)return;filt=b.dataset.f;try{localStorage.setItem('scan.filt',filt)}catch(_){}renderFilt()};
 $('rL').onclick=()=>{warped=rot(warped,-1);renderFilt()};
@@ -421,7 +421,7 @@ function drawLive(){
   const P=liveQ.map(p=>p.x.toFixed(4)+','+p.y.toFixed(4)).join(' ');
   vs.innerHTML=`<polygon points="${P}" fill="rgba(184,245,208,.28)" stroke="#2fd47f" stroke-width="3" vector-effect="non-scaling-stroke" stroke-linejoin="round"/>`;
   m.textContent='Folha encontrada';m.className='ok'}
-let lowRes=false;
+let lowRes=false,srcInfo='';
 async function grabPhoto(){
   const tr=stream.getVideoTracks()[0];lowRes=false;
   if(window.ImageCapture){try{
@@ -432,8 +432,10 @@ async function grabPhoto(){
     const fl=torchOn?'flash':'off';if(pc&&pc.fillLightMode&&pc.fillLightMode.includes(fl))o.fillLightMode=fl;
     let blob;try{blob=await Promise.race([ic.takePhoto(o),tm()])}catch(e){blob=await Promise.race([ic.takePhoto(),tm()])}
     let c=await loadImage(blob);if((vid.videoHeight>vid.videoWidth)!==(c.height>c.width))c=rot(c,1);
-    if(Math.max(c.width,c.height)>=Math.max(vid.videoWidth,vid.videoHeight))return c}catch(e){}}
-  lowRes=Math.max(vid.videoWidth,vid.videoHeight)<2500;
+    if(Math.max(c.width,c.height)>=Math.max(vid.videoWidth,vid.videoHeight)){srcInfo=c.width+' × '+c.height+' px (foto)';return c}
+    srcInfo='foto pequena: '+c.width+' × '+c.height;}catch(e){srcInfo='foto falhou: '+(e&&e.message||e).toString().slice(0,40)}}
+  else srcInfo='sem ImageCapture';
+  lowRes=Math.max(vid.videoWidth,vid.videoHeight)<2500;srcInfo+=' → vídeo '+vid.videoWidth+' × '+vid.videoHeight+' px';
   const c=document.createElement('canvas');c.width=vid.videoWidth;c.height=vid.videoHeight;c.getContext('2d',{willReadFrequently:true}).drawImage(vid,0,0);return c}
 $('shut').onclick=async()=>{
   if(!stream)return;busy(true,'Fotografando…');clearTimeout(camTimer);
