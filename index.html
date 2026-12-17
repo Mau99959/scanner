@@ -455,6 +455,8 @@ async function openCamera(){
   vid.srcObject=stream;try{await vid.play()}catch(_){}
   if(!vid.videoWidth)await new Promise(r=>{vid.onloadedmetadata=r;setTimeout(r,1500)});
   const tr=stream.getVideoTracks()[0],caps=tr.getCapabilities?tr.getCapabilities():{};
+  try{if(caps.width&&caps.width.max&&caps.height&&caps.height.max)await tr.applyConstraints({width:{ideal:caps.width.max},height:{ideal:caps.height.max}})}catch(_){}
+  vid.onresize=()=>fitCam();
   $('torch').hidden=!caps.torch;torchOn=false;$('torch').setAttribute('aria-pressed','false');
   try{if(caps.focusMode&&caps.focusMode.includes('continuous'))await tr.applyConstraints({advanced:[{focusMode:'continuous'}]})}catch(_){}
   liveQ=null;miss=0;busy(false);show('camv');fitCam();loop()}
