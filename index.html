@@ -182,7 +182,37 @@ async function nextInQueue(){
 
 /* ---------- detecção automática da folha ---------- */
 function full(c,m){const W=c.width,H=c.height,a=W*m,b=H*m;return[{x:a,y:b},{x:W-a,y:b},{x:W-a,y:H-b},{x:a,y:H-b}]}
-function detect(c){return detectRaw(c)||full(c,.03)}
+function detect(c){const r=detectRaw(c);return r?refine(c,r):full(c,.03)}
+/* refino: procura a borda real da folha perto de cada lado e ajusta uma reta em cada um */
+function refine(c,q0){
+  try{
+  const S=Math.min(1,1400/Math.max(c.width,c.height)),w=Math.max(1,Math.round(c.width*S)),h=Math.max(1,Math.round(c.height*S));
+  const t=document.createElement('canvas');t.width=w;t.height=h;const x=t.getContext('2d',{willReadFrequently:true});x.filter='blur(1px)';x.drawImage(c,0,0,w,h);
+  const d=x.getImageData(0,0,w,h).data,g=new Float32Array(w*h);for(let i=0;i<w*h;i++)g[i]=d[i*4]*.299+d[i*4+1]*.587+d[i*4+2]*.114;
+  const at=(X,Y)=>{if(X<0||Y<0||X>w-2||Y>h-2)return -1;const x0=X|0,y0=Y|0,fx=X-x0,fy=Y-y0,i=y0*w+x0;
+    const a=g[i]+(g[i+1]-g[i])*fx,b=g[i+w]+(g[i+w+1]-g[i+w])*fx;return a+(b-a)*fy};
+  const q=q0.map(p=>({x:p.x*S,y:p.y*S})),cx=q.reduce((s,p)=>s+p.x,0)/4,cy=q.reduce((s,p)=>s+p.y,0)/4,R=Math.max(8,Math.round(Math.max(w,h)*.018));
+  const lines=[];
+  for(let i=0;i<4;i++){const a=q[i],b=q[(i+1)%4],L=Math.hypot(b.x-a.x,b.y-a.y);if(L<20)return q0;
+    const ux=(b.x-a.x)/L,uy=(b.y-a.y)/L;let nx=-uy,ny=ux;const mx=(a.x+b.x)/2,my=(a.y+b.y)/2;if((cx-mx)*nx+(cy-my)*ny<0){nx=-nx;ny=-ny}
+    const pts=[];
+    for(let k=0;k<48;k++){const tt=.08+.84*k/47,px=a.x+(b.x-a.x)*tt,py=a.y+(b.y-a.y)*tt;let best=10,bs=null;
+      for(let s=-R;s<=R;s++){const v1=at(px+nx*(s+1.5),py+ny*(s+1.5)),v0=at(px+nx*(s-1.5),py+ny*(s-1.5));if(v1<0||v0<0)continue;const dv=v1-v0;if(dv>best){best=dv;bs=s}}
+      if(bs!==null)pts.push({x:px+nx*bs,y:py+ny*bs})}
+    let fit=null,use=pts;
+    for(let it=0;it<3;it++){if(use.length<10){fit=null;break}
+      const n=use.length,mxp=use.reduce((s,p)=>s+p.x,0)/n,myp=use.reduce((s,p)=>s+p.y,0)/n;let sxx=0,sxy=0,syy=0;
+      for(const p of use){const dx=p.x-mxp,dy=p.y-myp;sxx+=dx*dx;sxy+=dx*dy;syy+=dy*dy}
+      const th=.5*Math.atan2(2*sxy,sxx-syy),dx=Math.cos(th),dy=Math.sin(th);fit={x:mxp,y:myp,dx,dy};
+      const res=p=>Math.abs((p.x-mxp)*dy-(p.y-myp)*dx);const lim=it===0?3:1.8;use=use.filter(p=>res(p)<lim)}
+    lines.push(fit||{x:a.x,y:a.y,dx:ux,dy:uy})}
+  const out=[];
+  for(let i=0;i<4;i++){const A=lines[(i+3)%4],B=lines[i],den=A.dx*B.dy-A.dy*B.dx;let p=q[i];
+    if(Math.abs(den)>1e-6){const tA=((B.x-A.x)*B.dy-(B.y-A.y)*B.dx)/den,P={x:A.x+A.dx*tA,y:A.y+A.dy*tA};if(Math.hypot(P.x-q[i].x,P.y-q[i].y)<R*2.5)p=P}
+    out.push(p)}
+  const ox=out.reduce((s,p)=>s+p.x,0)/4,oy=out.reduce((s,p)=>s+p.y,0)/4;
+  return out.map(p=>({x:clamp((ox+(p.x-ox)*.996)/S,0,c.width),y:clamp((oy+(p.y-oy)*.996)/S,0,c.height)}))
+  }catch(e){return q0}}
 function detectRaw(c){
   const sc=Math.min(1,400/Math.max(c.width,c.height));const w=Math.max(1,Math.round(c.width*sc)),h=Math.max(1,Math.round(c.height*sc));
   const t=document.createElement('canvas');t.width=w;t.height=h;const x=t.getContext('2d',{willReadFrequently:true});x.filter='blur(1px)';x.drawImage(c,0,0,w,h);
@@ -229,14 +259,25 @@ function renderQuad(){
   const P=quad.map(p=>p.x.toFixed(1)+','+p.y.toFixed(1));
   es.innerHTML=`<path fill-rule="evenodd" fill="rgba(0,0,0,.5)" d="M0 0H${W}V${H}H0Z M${P.join(' L')}Z"/>`+
     `<polygon points="${P.join(' ')}" fill="none" stroke="#2fd47f" stroke-width="${3*k}"/>`+
+    quad.map((p,i)=>{const b=quad[(i+1)%4],mx=(p.x+b.x)/2,my=(p.y+b.y)/2,ang=Math.atan2(b.y-p.y,b.x-p.x)*180/Math.PI;
+      return `<rect x="${mx-14*k}" y="${my-5*k}" width="${28*k}" height="${10*k}" rx="${5*k}" transform="rotate(${ang.toFixed(1)} ${mx} ${my})" fill="#fff" stroke="#2fd47f" stroke-width="${2*k}"/>`}).join('')+
     quad.map(p=>`<circle cx="${p.x}" cy="${p.y}" r="${15*k}" fill="rgba(47,212,127,.25)" stroke="#fff" stroke-width="${3*k}"/>`).join('');
 }
-let drag=-1,off={x:0,y:0};
+let drag=-1,off={x:0,y:0},d0=null;
+const mids=()=>quad.map((p,i)=>{const b=quad[(i+1)%4];return{x:(p.x+b.x)/2,y:(p.y+b.y)/2}});
 function toImg(e){const r=es.getBoundingClientRect();return{x:(e.clientX-r.left)/r.width*src.width,y:(e.clientY-r.top)/r.height*src.height,k:src.width/r.width}}
 es.addEventListener('pointerdown',e=>{
-  const p=toImg(e);let bi=-1,bd=1e9;quad.forEach((q,i)=>{const dd=Math.hypot(q.x-p.x,q.y-p.y);if(dd<bd){bd=dd;bi=i}});
-  if(bd/p.k>60)return;drag=bi;off={x:quad[bi].x-p.x,y:quad[bi].y-p.y};try{es.setPointerCapture(e.pointerId)}catch(_){}loupe(quad[bi]);e.preventDefault()});
-es.addEventListener('pointermove',e=>{if(drag<0)return;const p=toImg(e);quad[drag]={x:clamp(p.x+off.x,0,src.width),y:clamp(p.y+off.y,0,src.height)};renderQuad();loupe(quad[drag])});
+  const p=toImg(e);let bi=-1,bd=1e9;
+  quad.forEach((q,i)=>{const dd=Math.hypot(q.x-p.x,q.y-p.y);if(dd<bd){bd=dd;bi=i}});
+  mids().forEach((q,i)=>{const dd=Math.hypot(q.x-p.x,q.y-p.y)*1.15;if(dd<bd){bd=dd;bi=4+i}});
+  if(bd/p.k>60)return;drag=bi;
+  if(bi<4){off={x:quad[bi].x-p.x,y:quad[bi].y-p.y};loupe(quad[bi])}
+  else{const i=bi-4,a=quad[i],b=quad[(i+1)%4],L=Math.hypot(b.x-a.x,b.y-a.y)||1;d0={p,a:{...a},b:{...b},nx:-(b.y-a.y)/L,ny:(b.x-a.x)/L};loupe(mids()[i])}
+  try{es.setPointerCapture(e.pointerId)}catch(_){}e.preventDefault()});
+es.addEventListener('pointermove',e=>{if(drag<0)return;const p=toImg(e);
+  if(drag<4){quad[drag]={x:clamp(p.x+off.x,0,src.width),y:clamp(p.y+off.y,0,src.height)};renderQuad();loupe(quad[drag]);return}
+  const i=drag-4,t=(p.x-d0.p.x)*d0.nx+(p.y-d0.p.y)*d0.ny,mv=q=>({x:clamp(q.x+d0.nx*t,0,src.width),y:clamp(q.y+d0.ny*t,0,src.height)});
+  quad[i]=mv(d0.a);quad[(i+1)%4]=mv(d0.b);renderQuad();loupe(mids()[i])});
 const endDrag=()=>{drag=-1;lp.hidden=true};
 es.addEventListener('pointerup',endDrag);es.addEventListener('pointercancel',endDrag);
 function loupe(p){
@@ -453,7 +494,7 @@ $('shut').onclick=async()=>{
   if(!stream)return;busy(true,'Fotografando…');clearTimeout(camTimer);
   const lq=liveQ;let c;try{c=await grabPhoto()}catch(e){c=null}
   stopCam();if(!c){busy(false);show('home');toast('Não consegui tirar a foto.');return}
-  src=c;let q=null;try{q=detectRaw(src)}catch(_){}
+  src=c;let q=null;try{q=detectRaw(src);if(q)q=refine(src,q)}catch(_){}
   if(!q&&lq)q=lq.map(p=>({x:p.x*src.width,y:p.y*src.height}));
   quad=q||full(src,.03);drawEdit();
   if(q){busy(true,'Endireitando…');await nextFrame();try{warped=warp(src,quad)}catch(e){warped=null}}
