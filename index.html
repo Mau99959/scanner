@@ -438,7 +438,7 @@ $('fMore').onclick=async()=>{if(!(await addPage()))return;if(queue.length)nextIn
 /* ---------- lista de páginas ---------- */
 function renderPages(){
   const g=$('grid');$('count').textContent=pages.length?pages.length+(pages.length>1?' páginas':' página'):'';
-  $('empty').hidden=pages.length>0;g.hidden=!pages.length;
+  $('empty').hidden=pages.length>0;g.hidden=!pages.length;document.querySelector('.dock').hidden=!pages.length;
   g.innerHTML=pages.map((p,i)=>`<figure data-i="${i}"><img src="${p.url}" alt="Página ${i+1}"><figcaption>${i+1}</figcaption><div class="ov"><button class="re" data-a="re" aria-label="Refazer a foto da página ${i+1}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M3 8h4l2-3h6l2 3h4v12H3z"/><circle cx="12" cy="13.5" r="3.8"/></svg></button><button class="x" data-a="x" aria-label="Apagar a página ${i+1}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></svg></button></div><div class="pa"><button data-a="l" aria-label="Mover para trás"${i?'':' disabled'}>‹</button><button data-a="r" aria-label="Mover para frente"${i<pages.length-1?'':' disabled'}>›</button></div></figure>`).join('');
   for(const b of document.querySelectorAll('.act'))b.disabled=!pages.length;resetClear()}
 let xT=0,replaceAt=null;
