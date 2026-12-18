@@ -38,6 +38,8 @@ button svg{width:22px;height:22px;flex:none}
 .cap{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:10px;margin:18px 0 8px}
 .cap button{min-height:96px;flex-direction:column;font-size:17px;border-radius:20px}
 .cap button svg{width:32px;height:32px}
+#bGal{background:#ffff00;color:#1a1a00;border-color:#ffff00}
+#bLive{background:#1aff00;color:#0a1a00;border-color:#1aff00}
 .cap .live{grid-column:1/-1;min-height:46px;flex-direction:row;font-size:14px;border-radius:14px;color:var(--mut)}
 #empty{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:14px;padding:16px 8px 24px;color:var(--mut)}
 #empty svg{width:min(62vw,260px);height:auto}
@@ -168,7 +170,7 @@ function show(id){for(const s of ['edit','filt','camv'])$(s).hidden=s!==id;if(id
 
 /* ---------- armazenamento local (as páginas sobrevivem se o Chrome recarregar) ---------- */
 function openDB(){return new Promise(res=>{try{const r=indexedDB.open('scanner',1);r.onupgradeneeded=()=>r.result.createObjectStore('pages',{keyPath:'id'});r.onsuccess=()=>res(r.result);r.onerror=()=>res(null)}catch(e){res(null)}})}
-function tx(mode,fn){if(!db)return Promise.resolve(null);return new Promise(res=>{try{const t=db.transaction('pages',mode);const r=fn(t.objectStore('pages'));t.oncomplete=()=>res(r?r.result:null);t.onerror=()=>res(null)}catch(e){res(null)}})}
+function tx(mode,fn){if(!db)return Promise.resolve(null);return new Promise(res=>{try{const t=db.transaction('pages',mode);const r=fn(t.objectStore('pages'));t.oncomplete=()=>res(r?r.result:null);t.onerror=()=>res(null);t.onabort=()=>res(null)}catch(e){res(null)}})}
 function persist(){return tx('readwrite',s=>{s.clear();pages.forEach((p,i)=>s.put({id:p.id,blob:p.blob,w:p.w,h:p.h,o:i}))})}
 
 /* ---------- abrir foto ---------- */
@@ -405,12 +407,22 @@ $('chips').onclick=e=>{const b=e.target.closest('button');if(!b)return;filt=b.da
 $('rL').onclick=()=>{warped=rot(warped,-1);renderFilt()};
 $('rR').onclick=()=>{warped=rot(warped,1);renderFilt()};
 $('fBack').onclick=()=>show('edit');
-async function addPage(){busy(true,'Salvando página…');
-  const blob=await new Promise(r=>cur.toBlob(r,'image/jpeg',.85));
-  pages.push({id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),blob,w:cur.width,h:cur.height,url:URL.createObjectURL(blob)});
-  await persist();renderPages();busy(false);warped=cur=src=null;toast('Página '+pages.length+' adicionada')}
-$('fAdd').onclick=async()=>{await addPage();nextInQueue()};
-$('fMore').onclick=async()=>{await addPage();if(queue.length)nextInQueue();else $('cam').click()};
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+async function toJpeg(c){
+  const viaBlob=new Promise((r,j)=>{try{c.toBlob(b=>b?r(b):j(new Error('vazio')),'image/jpeg',.85)}catch(e){j(e)}});
+  try{return await Promise.race([viaBlob,wait(8000).then(()=>{throw new Error('tempo')})])}
+  catch(e){const u=c.toDataURL('image/jpeg',.85),bin=atob(u.split(',')[1]),a=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)a[i]=bin.charCodeAt(i);return new Blob([a],{type:'image/jpeg'})}}
+async function addPage(){
+  if(!cur)return false;busy(true,'Salvando página…');
+  try{
+    const blob=await toJpeg(cur);
+    pages.push({id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),blob,w:cur.width,h:cur.height,url:URL.createObjectURL(blob)});
+    renderPages();
+    await Promise.race([persist(),wait(4000)]);
+    warped=cur=src=null;busy(false);toast('Página '+pages.length+' adicionada');return true}
+  catch(e){busy(false);toast('Não consegui salvar a página. Tente de novo.');return false}}
+$('fAdd').onclick=async()=>{if(await addPage())nextInQueue()};
+$('fMore').onclick=async()=>{if(!(await addPage()))return;if(queue.length)nextInQueue();else{show('home');$('cam').click()}};
 
 /* ---------- lista de páginas ---------- */
 function renderPages(){
