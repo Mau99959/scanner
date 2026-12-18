@@ -300,7 +300,8 @@ function detectAll(c){
   const out=[],tol=Math.max(c.width,c.height)*.04;
   for(const c0 of cands){if(!c0||c0.a<n*.08||c0.a>n*.97)continue;const sc0=fill(c0);if(sc0<12)continue;const q=toQ(c0);
     if(out.some(o=>o.q.every((p,i)=>Math.hypot(p.x-q[i].x,p.y-q[i].y)<tol)))continue;out.push({q,score:sc0,area:c0.a,tier:c0.tier||0})}
-  out.sort((a,b)=>a.tier-b.tier||b.score-a.score);return out}
+  out.sort((a,b)=>a.tier-b.tier||b.score-a.score);
+  return out}
 function bigBlob(m,w,h,center){
   const n=w*h,vis=new Uint8Array(n),st=new Int32Array(n);let best=null;
   const cx0=w*.3,cx1=w*.7,cy0=h*.3,cy1=h*.7;
@@ -597,9 +598,7 @@ $('shut').onclick=async()=>{
   src=c;let q=null;try{q=detectRaw(src);if(q)q=refine(src,q)}catch(_){}
   if(!q&&lq)q=lq.map(p=>({x:p.x*src.width,y:p.y*src.height}));
   quad=q||full(src,.03);drawEdit();
-  if(q){busy(true,'Endireitando…');await nextFrame();try{warped=warp(src,quad)}catch(e){warped=null}}
-  busy(false);
-  if(q&&warped){show('filt');renderFilt()}else show('edit');
+  busy(false);show('edit');
   if(lowRes)toast('Foto em resolução baixa. Para mais nitidez, use o botão Câmera HD.')};
 $('cClose').onclick=()=>{stopCam();show('home')};
 $('cGal').onclick=()=>{stopCam();show('home');$('gal').click()};
