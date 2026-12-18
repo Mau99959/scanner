@@ -27,6 +27,16 @@ button svg{width:22px;height:22px;flex:none}
 [hidden]{display:none!important}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
+<style>
+.cap3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:18px 0 8px}
+.cap3 button{height:92px;border-radius:28px;border:0;flex-direction:column;gap:6px;font-size:16px;font-weight:700;padding:0 6px;box-shadow:0 3px 10px #0005}
+.cap3 svg{width:30px;height:30px}
+#bLive svg{width:60px;height:66px}
+.cap3 .ic2{display:flex;gap:8px}
+#bCam{background:#b8f5d0;color:#0b3b22}
+#bGal{background:#ffff00;color:#1a1a00}
+#bLive{background:#1aff00;color:#0a1f00}
+</style>
 </head>
 <body>
 
@@ -69,10 +79,19 @@ button svg{width:22px;height:22px;flex:none}
 </style>
 <main id="home">
   <header class="top"><h1>Scanner</h1><span id="count"></span></header>
-  <div class="cap">
-    <button class="pri" id="bCam"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 8h4l2-3h6l2 3h4v12H3z"/><circle cx="12" cy="13.5" r="3.8"/></svg>Fotografar</button>
-    <button id="bGal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m3 17 5-5 4 4 3-3 6 6"/><circle cx="16" cy="9" r="1.6"/></svg>Da galeria</button>
-    <button id="bLive" class="live">Câmera ao vivo (contorno na tela, menos nitidez)</button>
+  <div class="cap3">
+    <button id="bCam"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 8h4l2-3h6l2 3h4v12H3z"/><circle cx="12" cy="13.5" r="3.8"/></svg><span>Scan</span></button>
+    <button id="bGal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m3 17 5-5 4 4 3-3 6 6"/><circle cx="16" cy="9" r="1.6"/></svg><span>Galeria</span></button>
+    <button id="bLive" aria-label="Câmera ao vivo"><svg viewBox="0 0 100 110" width="64" height="70" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+<path d="M4 20V4h18M78 4h18v20M96 90v16H78M22 106H4V90" stroke-width="5"/>
+<path d="M22 16h44l14 14v64a5 5 0 0 1-5 5H27a5 5 0 0 1-5-5V21a5 5 0 0 1 5-5z" stroke-width="4"/>
+<path d="M66 16v14h14" stroke-width="4"/>
+<path d="M31 30h16" stroke-width="5"/>
+<path d="M31 42h38M31 49h38M31 56h24" stroke-width="3"/>
+<rect x="31" y="63" width="15" height="12" rx="1.5" stroke-width="3"/><path d="m32 74 5-5 3 3 2-2 4 4" stroke-width="2"/>
+<path d="M52 65h17M52 70h17M52 75h11" stroke-width="3"/>
+<path d="M31 83h38M31 89h28" stroke-width="3"/>
+</svg></button>
   </div>
   <div id="empty">
     <svg viewBox="0 0 260 220" aria-hidden="true">
@@ -211,6 +230,7 @@ function paperMap(d,w,h,g){
   vals.sort((a,b)=>lum[a]-lum[b]);const top=vals.slice(Math.floor(vals.length*.5));let rr=0,rb=0;for(const i of top){rr+=cr[i];rb+=cb[i]}rr/=top.length||1;rb/=top.length||1;
   for(let i=0;i<n;i++)g[i]=Math.max(0,lum[i]-1.6*Math.hypot(cr[i]-rr,cb[i]-rb));return g}
 function detect(c){const r=detectRaw(c);return r?refine(c,r):full(c,.03)}
+function detectRaw(c){const l=detectAll(c);return l.length?l[0].q:null}
 /* refino: procura a borda real da folha perto de cada lado e ajusta uma reta em cada um */
 function refine(c,q0){
   try{
@@ -241,7 +261,7 @@ function refine(c,q0){
   const ox=out.reduce((s,p)=>s+p.x,0)/4,oy=out.reduce((s,p)=>s+p.y,0)/4;
   return out.map(p=>({x:clamp((ox+(p.x-ox)*.996)/S,0,c.width),y:clamp((oy+(p.y-oy)*.996)/S,0,c.height)}))
   }catch(e){return q0}}
-function detectRaw(c){
+function detectAll(c){
   const sc=Math.min(1,400/Math.max(c.width,c.height));const w=Math.max(1,Math.round(c.width*sc)),h=Math.max(1,Math.round(c.height*sc));
   const t=document.createElement('canvas');t.width=w;t.height=h;const x=t.getContext('2d',{willReadFrequently:true});x.filter='blur(1px)';x.drawImage(c,0,0,w,h);
   const d=x.getImageData(0,0,w,h).data,n=w*h,g=new Float32Array(n);
@@ -263,14 +283,21 @@ function detectRaw(c){
     let sum=0;for(let i=0;i<256;i++)sum+=i*hist[i];let sB=0,wB=0,best=-1,th=128;
     for(let i=0;i<256;i++){wB+=hist[i];if(!wB)continue;const wF=n-wB;if(!wF)break;sB+=i*hist[i];const mB=sB/wB,mF=(sum-sB)/wF,v=wB*wF*((mB-mF)**2);if(v>best){best=v;th=i}}
     const m2=new Uint8Array(n);for(let i=0;i<n;i++)m2[i]=g[i]>th?1:0;cands.push(bigBlob(m2,w,h,true));
-    /* 3) limiar mais alto: separa papel de fundo claro (madeira, mesa clara) */
-    const th3=th+(255-th)*.35,m3=new Uint8Array(n);for(let i=0;i<n;i++)m3[i]=g[i]>th3?1:0;cands.push(bigBlob(m3,w,h,true))}
-  /* escolhe o candidato que mais parece um quadrilátero cheio (folha), não uma mancha irregular */
-  let r=null,bs=12;for(const c0 of cands){if(!ok(c0))continue;const sc0=fill(c0);if(sc0>bs){bs=sc0;r=c0}}
-  if(!r||r.a<n*.12||r.a>n*.97)return null;
-  const q=r.pts.map(p=>({x:(p%w+.5)/sc,y:(((p/w)|0)+.5)/sc})),cx=q.reduce((s,p)=>s+p.x,0)/4,cy=q.reduce((s,p)=>s+p.y,0)/4;
-  return q.map(p=>({x:clamp(cx+(p.x-cx)*.99,0,c.width),y:clamp(cy+(p.y-cy)*.99,0,c.height)}));
-}
+    /* 3) limiares mais altos: separa papel de fundo claro e a folha de cima de uma pilha */
+    const ths=[.2,.35,.5,.65].map(f=>th+(255-th)*f);
+    /* níveis dentro do próprio papel: separam folhas empilhadas (a de cima costuma ser a mais clara) */
+    {const h2=new Uint32Array(256);let n2=0;for(let i=0;i<n;i++)if(g[i]>th){h2[Math.min(255,g[i]|0)]++;n2++}
+      if(n2>n*.1){let s2=0,acc=0;for(let i=0;i<256;i++)s2+=i*h2[i];let sB2=0,wB2=0,b2=-1,t2=th;
+        for(let i=0;i<256;i++){wB2+=h2[i];if(!wB2)continue;const wF2=n2-wB2;if(!wF2)break;sB2+=i*h2[i];const v=wB2*wF2*((sB2/wB2-(s2-sB2)/wF2)**2);if(v>b2){b2=v;t2=i}}
+        ths.push(t2);for(const pc of [.4,.6,.75]){acc=0;for(let i=0;i<256;i++){acc+=h2[i];if(acc>=n2*pc){ths.push(i);break}}}}}
+    ths.forEach((th3,k)=>{const m3=new Uint8Array(n);for(let i=0;i<n;i++)m3[i]=g[i]>th3?1:0;const r3=bigBlob(m3,w,h,true);if(r3)r3.tier=k===1?0:1;cands.push(r3)})}
+  /* lista de contornos possíveis, do mais provável ao menos provável, sem repetidos */
+  const toQ=r=>{const q=r.pts.map(p=>({x:(p%w+.5)/sc,y:(((p/w)|0)+.5)/sc})),cx=q.reduce((s,p)=>s+p.x,0)/4,cy=q.reduce((s,p)=>s+p.y,0)/4;
+    return q.map(p=>({x:clamp(cx+(p.x-cx)*.99,0,c.width),y:clamp(cy+(p.y-cy)*.99,0,c.height)}))};
+  const out=[],tol=Math.max(c.width,c.height)*.04;
+  for(const c0 of cands){if(!c0||c0.a<n*.08||c0.a>n*.97)continue;const sc0=fill(c0);if(sc0<12)continue;const q=toQ(c0);
+    if(out.some(o=>o.q.every((p,i)=>Math.hypot(p.x-q[i].x,p.y-q[i].y)<tol)))continue;out.push({q,score:sc0,area:c0.a,tier:c0.tier||0})}
+  out.sort((a,b)=>a.tier-b.tier||b.score-a.score);return out}
 function bigBlob(m,w,h,center){
   const n=w*h,vis=new Uint8Array(n),st=new Int32Array(n);let best=null;
   const cx0=w*.3,cx1=w*.7,cy0=h*.3,cy1=h*.7;
@@ -292,7 +319,7 @@ function bigBlob(m,w,h,center){
 
 /* ---------- tela de cantos ---------- */
 const ec=$('ec'),es=$('es'),lp=$('loupe');
-function drawEdit(){ec.width=src.width;ec.height=src.height;ec.getContext('2d').drawImage(src,0,0);es.setAttribute('viewBox',`0 0 ${src.width} ${src.height}`);es.setAttribute('preserveAspectRatio','none')}
+function drawEdit(){eCands=null;ec.width=src.width;ec.height=src.height;ec.getContext('2d').drawImage(src,0,0);es.setAttribute('viewBox',`0 0 ${src.width} ${src.height}`);es.setAttribute('preserveAspectRatio','none')}
 function fitEdit(){if(!src)return;const st=$('eStage'),s=Math.min((st.clientWidth-40)/src.width,(st.clientHeight-40)/src.height);const w=$('wrap');w.style.width=Math.floor(src.width*s)+'px';w.style.height=Math.floor(src.height*s)+'px'}
 function renderQuad(){
   if(!src||!quad)return;const k=src.width/Math.max(1,$('wrap').clientWidth),W=src.width,H=src.height;
@@ -327,7 +354,11 @@ function loupe(p){
   const m=lp.width/2;x.strokeStyle='#2fd47f';x.lineWidth=2*dpr;x.beginPath();x.moveTo(m,0);x.lineTo(m,lp.height);x.moveTo(0,m);x.lineTo(lp.width,m);x.stroke();
   const left=p.x/src.width>.5;lp.style.left=left?'8px':'auto';lp.style.right=left?'auto':'8px';
   const top=p.y/src.height>.3;lp.style.top=top?'8px':'auto';lp.style.bottom=top?'auto':'8px';lp.hidden=false}
-$('eAuto').onclick=()=>{quad=detect(src);renderQuad()};
+let eCands=null,eIdx=0;
+$('eAuto').onclick=()=>{if(!src)return;if(!eCands){eCands=detectAll(src);eIdx=0}
+  if(!eCands.length){quad=full(src,.03);renderQuad();toast('Não achei a folha. Ajuste os cantos com o dedo.');return}
+  eIdx=(eIdx+1)%eCands.length;quad=refine(src,eCands[eIdx].q);renderQuad();
+  toast(eCands.length>1?'Contorno '+(eIdx+1)+' de '+eCands.length+' (toque de novo para o próximo)':'Só achei esse contorno')};
 $('eFull').onclick=()=>{quad=full(src,0);renderQuad()};
 $('eBack').onclick=()=>{src=null;replaceAt=null;nextInQueue()};
 $('eNext').onclick=async()=>{busy(true,'Endireitando…');await nextFrame();try{warped=warp(src,quad);busy(false);show('filt');await renderFilt()}catch(e){busy(false);toast('Erro ao recortar. Ajuste os cantos e tente de novo.')}};
@@ -519,20 +550,27 @@ async function openCamera(){
 function loop(){
   clearTimeout(camTimer);if(!stream)return;
   const vw=vid.videoWidth,vh=vid.videoHeight;
-  if(vw){const s=320/Math.max(vw,vh);small.width=Math.round(vw*s);small.height=Math.round(vh*s);
+  if(vw){const s=480/Math.max(vw,vh);small.width=Math.round(vw*s);small.height=Math.round(vh*s);
     small.getContext('2d',{willReadFrequently:true}).drawImage(vid,0,0,small.width,small.height);
-    let q=null;try{q=detectRaw(small)}catch(_){}
-    if(q){const Q=q.map(p=>({x:p.x/small.width,y:p.y/small.height}));liveQ=liveQ?liveQ.map((p,i)=>({x:p.x+(Q[i].x-p.x)*.55,y:p.y+(Q[i].y-p.y)*.55})):Q;miss=0}
-    else if(++miss>4)liveQ=null;
+    let q=null;try{const l=detectAll(small);
+      /* modo "folha de cima": o menor contorno válido (a folha por cima da pilha) */
+      const pick=liveTop&&l.length?l.reduce((a,b)=>b.area<a.area?b:a):l[0];if(pick)q=refine(small,pick.q)}catch(_){}
+    if(q){const Q=q.map(p=>({x:p.x/small.width,y:p.y/small.height}));
+      /* um salto grande só vale se se repetir no quadro seguinte (evita contorno pulando) */
+      const far=liveQ&&Q.some((p,i)=>Math.hypot(p.x-liveQ[i].x,p.y-liveQ[i].y)>.12);
+      if(far&&!(pendQ&&Q.every((p,i)=>Math.hypot(p.x-pendQ[i].x,p.y-pendQ[i].y)<.06))){pendQ=Q}
+      else{pendQ=null;liveQ=liveQ&&!far?liveQ.map((p,i)=>({x:p.x+(Q[i].x-p.x)*.5,y:p.y+(Q[i].y-p.y)*.5})):Q}miss=0}
+    else if(++miss>10){liveQ=null;pendQ=null}
     drawLive()}
   camTimer=setTimeout(loop,110)}
 function drawLive(){
   const m=$('cMsg');
-  if(!liveQ){vs.innerHTML='';m.textContent='Procurando a folha…';m.className='';return}
+  if(!liveQ){vs.innerHTML='<rect x=".1" y=".08" width=".8" height=".84" fill="none" stroke="#fff" stroke-opacity=".7" stroke-width="2" stroke-dasharray="10 8" vector-effect="non-scaling-stroke"/>';m.textContent='Procurando a folha…';m.className='';return}
   const P=liveQ.map(p=>p.x.toFixed(4)+','+p.y.toFixed(4)).join(' ');
   vs.innerHTML=`<polygon points="${P}" fill="rgba(184,245,208,.28)" stroke="#2fd47f" stroke-width="3" vector-effect="non-scaling-stroke" stroke-linejoin="round"/>`;
   m.textContent='Folha encontrada';m.className='ok'}
-let lowRes=false,srcInfo='';
+let lowRes=false,srcInfo='',liveTop=false,pendQ=null;
+$('cwrap').addEventListener('click',()=>{liveTop=!liveTop;liveQ=null;pendQ=null;toast(liveTop?'Contorno: folha de cima da pilha':'Contorno: automático')});
 async function grabPhoto(){
   const tr=stream.getVideoTracks()[0];lowRes=false;
   if(window.ImageCapture){try{
