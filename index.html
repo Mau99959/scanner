@@ -220,7 +220,7 @@ async function nextInQueue(){
   const f=queue.shift();
   if(!f){show('home');return}
   busy(true,'Abrindo foto…');await nextFrame();
-  try{src=await loadImage(f);srcInfo=src.width+' × '+src.height+' px (arquivo)';quad=detect(src);drawEdit();busy(false);show('edit')}
+  try{src=await loadImage(f);srcInfo=src.width+' × '+src.height+' px (arquivo)';quad=detect(src);({q:quad,b:bend}=estimateBend(src,quad));drawEdit();busy(false);show('edit')}
   catch(e){busy(false);toast('Não consegui abrir essa imagem.');nextInQueue()}
 }
 
@@ -277,7 +277,10 @@ function detectAll(c){
   const gv=(X,Y)=>{X=X|0;Y=Y|0;return X<0||Y<0||X>=w||Y>=h?-1:g[Y*w+X]};
   const fill=r=>{if(!r)return 0;const P=r.pts.map(p=>({x:p%w,y:(p/w)|0})),cx=(P[0].x+P[1].x+P[2].x+P[3].x)/4,cy=(P[0].y+P[1].y+P[2].y+P[3].y)/4;let worst=1e9;
     for(let i=0;i<4;i++){const a=P[i],b=P[(i+1)%4],L=Math.hypot(b.x-a.x,b.y-a.y)||1;let nx=-(b.y-a.y)/L,ny=(b.x-a.x)/L;if((cx-(a.x+b.x)/2)*nx+(cy-(a.y+b.y)/2)*ny<0){nx=-nx;ny=-ny}
-      let s=0,c=0;for(let k=1;k<30;k++){const t=k/30,px=a.x+(b.x-a.x)*t,py=a.y+(b.y-a.y)*t,vi=gv(px+nx*4,py+ny*4),vo=gv(px-nx*4,py-ny*4);if(vi<0)continue;s+=vi-(vo<0?vi-60:vo);c++}
+      let s=0,c=0;for(let k=1;k<30;k++){const t=k/30,px0=a.x+(b.x-a.x)*t,py0=a.y+(b.y-a.y)*t;let best=-1e9,okk=false;
+        /* procura a borda perto da reta (folha com borda curva/dobrada) */
+        for(let o=-16;o<=16;o+=2){const px=px0+nx*o,py=py0+ny*o,vi=gv(px+nx*4,py+ny*4),vo=gv(px-nx*4,py-ny*4);if(vi<0)continue;okk=true;const v=vi-(vo<0?vi-60:vo);if(v>best)best=v}
+        if(!okk)continue;s+=best;c++}
       const m=c?s/c:0;if(m<worst)worst=m}
     return worst};
   const ok=r=>r&&r.a>=n*.12&&r.a<=n*.97;
@@ -326,17 +329,20 @@ function bigBlob(m,w,h,center){
 const ec=$('ec'),es=$('es'),lp=$('loupe');
 function drawEdit(){eCands=null;ec.width=src.width;ec.height=src.height;ec.getContext('2d').drawImage(src,0,0);es.setAttribute('viewBox',`0 0 ${src.width} ${src.height}`);es.setAttribute('preserveAspectRatio','none')}
 function fitEdit(){if(!src)return;const st=$('eStage'),s=Math.min((st.clientWidth-40)/src.width,(st.clientHeight-40)/src.height);const w=$('wrap');w.style.width=Math.floor(src.width*s)+'px';w.style.height=Math.floor(src.height*s)+'px'}
+let bend=[0,0,0,0];
+const sideN=i=>{const a=quad[i],b=quad[(i+1)%4],L=Math.hypot(b.x-a.x,b.y-a.y)||1;return{nx:-(b.y-a.y)/L,ny:(b.x-a.x)/L,L,mx:(a.x+b.x)/2,my:(a.y+b.y)/2}};
 function renderQuad(){
   if(!src||!quad)return;const k=src.width/Math.max(1,$('wrap').clientWidth),W=src.width,H=src.height;
-  const P=quad.map(p=>p.x.toFixed(1)+','+p.y.toFixed(1));
-  es.innerHTML=`<path fill-rule="evenodd" fill="rgba(0,0,0,.5)" d="M0 0H${W}V${H}H0Z M${P.join(' L')}Z"/>`+
-    `<polygon points="${P.join(' ')}" fill="none" stroke="#2fd47f" stroke-width="${3*k}"/>`+
-    quad.map((p,i)=>{const b=quad[(i+1)%4],mx=(p.x+b.x)/2,my=(p.y+b.y)/2,ang=Math.atan2(b.y-p.y,b.x-p.x)*180/Math.PI;
-      return `<rect x="${mx-14*k}" y="${my-5*k}" width="${28*k}" height="${10*k}" rx="${5*k}" transform="rotate(${ang.toFixed(1)} ${mx} ${my})" fill="#fff" stroke="#2fd47f" stroke-width="${2*k}"/>`}).join('')+
+  let d=`M${quad[0].x.toFixed(1)} ${quad[0].y.toFixed(1)}`;
+  for(let i=0;i<4;i++){const n=sideN(i),b=quad[(i+1)%4];d+=` Q${(n.mx+n.nx*2*bend[i]).toFixed(1)} ${(n.my+n.ny*2*bend[i]).toFixed(1)} ${b.x.toFixed(1)} ${b.y.toFixed(1)}`}
+  es.innerHTML=`<path fill-rule="evenodd" fill="rgba(0,0,0,.5)" d="M0 0H${W}V${H}H0Z ${d}Z"/>`+
+    `<path d="${d}Z" fill="none" stroke="#2fd47f" stroke-width="${3*k}"/>`+
+    mids().map((m,i)=>{const a=quad[i],b=quad[(i+1)%4],ang=Math.atan2(b.y-a.y,b.x-a.x)*180/Math.PI;
+      return `<rect x="${m.x-14*k}" y="${m.y-5*k}" width="${28*k}" height="${10*k}" rx="${5*k}" transform="rotate(${ang.toFixed(1)} ${m.x} ${m.y})" fill="#fff" stroke="#2fd47f" stroke-width="${2*k}"/>`}).join('')+
     quad.map(p=>`<circle cx="${p.x}" cy="${p.y}" r="${15*k}" fill="rgba(47,212,127,.25)" stroke="#fff" stroke-width="${3*k}"/>`).join('');
 }
 let drag=-1,off={x:0,y:0},d0=null;
-const mids=()=>quad.map((p,i)=>{const b=quad[(i+1)%4];return{x:(p.x+b.x)/2,y:(p.y+b.y)/2}});
+const mids=()=>quad.map((p,i)=>{const n=sideN(i);return{x:n.mx+n.nx*bend[i],y:n.my+n.ny*bend[i]}});
 function toImg(e){const r=es.getBoundingClientRect();return{x:(e.clientX-r.left)/r.width*src.width,y:(e.clientY-r.top)/r.height*src.height,k:src.width/r.width}}
 es.addEventListener('pointerdown',e=>{
   const p=toImg(e);let bi=-1,bd=1e9;
@@ -344,12 +350,11 @@ es.addEventListener('pointerdown',e=>{
   mids().forEach((q,i)=>{const dd=Math.hypot(q.x-p.x,q.y-p.y)*1.15;if(dd<bd){bd=dd;bi=4+i}});
   if(bd/p.k>60)return;drag=bi;
   if(bi<4){off={x:quad[bi].x-p.x,y:quad[bi].y-p.y};loupe(quad[bi])}
-  else{const i=bi-4,a=quad[i],b=quad[(i+1)%4],L=Math.hypot(b.x-a.x,b.y-a.y)||1;d0={p,a:{...a},b:{...b},nx:-(b.y-a.y)/L,ny:(b.x-a.x)/L};loupe(mids()[i])}
+  else{const i=bi-4,n=sideN(i);d0={p,b0:bend[i],nx:n.nx,ny:n.ny,L:n.L};loupe(mids()[i])}
   try{es.setPointerCapture(e.pointerId)}catch(_){}e.preventDefault()});
 es.addEventListener('pointermove',e=>{if(drag<0)return;const p=toImg(e);
   if(drag<4){quad[drag]={x:clamp(p.x+off.x,0,src.width),y:clamp(p.y+off.y,0,src.height)};renderQuad();loupe(quad[drag]);return}
-  const i=drag-4,t=(p.x-d0.p.x)*d0.nx+(p.y-d0.p.y)*d0.ny,mv=q=>({x:clamp(q.x+d0.nx*t,0,src.width),y:clamp(q.y+d0.ny*t,0,src.height)});
-  quad[i]=mv(d0.a);quad[(i+1)%4]=mv(d0.b);renderQuad();loupe(mids()[i])});
+  const i=drag-4,t=(p.x-d0.p.x)*d0.nx+(p.y-d0.p.y)*d0.ny;bend[i]=clamp(d0.b0+t,-d0.L*.3,d0.L*.3);renderQuad();loupe(mids()[i])});
 const endDrag=()=>{drag=-1;lp.hidden=true};
 es.addEventListener('pointerup',endDrag);es.addEventListener('pointercancel',endDrag);
 function loupe(p){
@@ -361,12 +366,45 @@ function loupe(p){
   const top=p.y/src.height>.3;lp.style.top=top?'8px':'auto';lp.style.bottom=top?'auto':'8px';lp.hidden=false}
 let eCands=null,eIdx=0;
 $('eAuto').onclick=()=>{if(!src)return;if(!eCands){eCands=detectAll(src);eIdx=0}
-  if(!eCands.length){quad=full(src,.03);renderQuad();toast('Não achei a folha. Ajuste os cantos com o dedo.');return}
-  eIdx=(eIdx+1)%eCands.length;quad=refine(src,eCands[eIdx].q);renderQuad();
+  if(!eCands.length){quad=full(src,.03);bend=[0,0,0,0];renderQuad();toast('Não achei a folha. Ajuste os cantos com o dedo.');return}
+  eIdx=(eIdx+1)%eCands.length;quad=refine(src,eCands[eIdx].q);({q:quad,b:bend}=estimateBend(src,quad));renderQuad();
   toast(eCands.length>1?'Contorno '+(eIdx+1)+' de '+eCands.length+' (toque de novo para o próximo)':'Só achei esse contorno')};
-$('eFull').onclick=()=>{quad=full(src,0);renderQuad()};
+$('eFull').onclick=()=>{quad=full(src,0);bend=[0,0,0,0];renderQuad()};
 $('eBack').onclick=()=>{src=null;replaceAt=null;nextInQueue()};
-$('eNext').onclick=async()=>{busy(true,'Endireitando…');await nextFrame();try{warped=warp(src,quad);busy(false);show('filt');await renderFilt()}catch(e){busy(false);toast('Erro ao recortar. Ajuste os cantos e tente de novo.')}};
+$('eNext').onclick=async()=>{busy(true,'Endireitando…');await nextFrame();try{warped=warp(src,quad,bend);busy(false);show('filt');await renderFilt()}catch(e){busy(false);toast('Erro ao recortar. Ajuste os cantos e tente de novo.')}};
+
+/* ---------- curvatura das bordas (folha dobrada) ---------- */
+function estimateBend(c,q){
+  try{
+  const S=Math.min(1,1400/Math.max(c.width,c.height)),w=Math.max(1,Math.round(c.width*S)),h=Math.max(1,Math.round(c.height*S));
+  const t=document.createElement('canvas');t.width=w;t.height=h;const x=t.getContext('2d',{willReadFrequently:true});x.filter='blur(1.5px)';x.drawImage(c,0,0,w,h);
+  const d=x.getImageData(0,0,w,h).data,g=new Float32Array(w*h);paperMap(d,w,h,g);
+  const at=(X,Y)=>{if(X<0||Y<0||X>w-2||Y>h-2)return -1;const x0=X|0,y0=Y|0,fx=X-x0,fy=Y-y0,i=y0*w+x0;const a=g[i]+(g[i+1]-g[i])*fx,b=g[i+w]+(g[i+w+1]-g[i+w])*fx;return a+(b-a)*fy};
+  const P=q.map(p=>({x:p.x*S,y:p.y*S})),cx=P.reduce((s,p)=>s+p.x,0)/4,cy=P.reduce((s,p)=>s+p.y,0)/4,R=Math.round(Math.max(w,h)*.09);
+  const res=[0,1,2,3].map(i=>{const a=P[i],b=P[(i+1)%4],L=Math.hypot(b.x-a.x,b.y-a.y);if(L<40)return null;
+    const nx=-(b.y-a.y)/L,ny=(b.x-a.x)/L,mx=(a.x+b.x)/2,my=(a.y+b.y)/2,sg=((cx-mx)*nx+(cy-my)*ny)>0?1:-1,ix=nx*sg,iy=ny*sg;
+    const pts=[];
+    for(let k=0;k<40;k++){const tt=.04+.92*k/39,px=a.x+(b.x-a.x)*tt,py=a.y+(b.y-a.y)*tt,dv=[];let mx2=0;
+      for(let s=-R;s<=R;s++){const v1=at(px+ix*(s+2),py+iy*(s+2)),v0=at(px+ix*(s-2),py+iy*(s-2));const dd=v1<0||v0<0?0:v1-v0;dv.push(dd);if(dd>mx2)mx2=dd}
+      if(mx2<16)continue;let s0=null;for(let j=0;j<dv.length;j++)if(dv[j]>=mx2*.6){s0=j-R;break}
+      pts.push({t:tt,r:s0})}
+    if(pts.length<16)return null;
+    /* ajusta r(t) = deslocamento nas pontas (reta) + barriga no meio (curva) */
+    let co=[0,0,0],use=pts;
+    for(let it=0;it<4;it++){if(use.length<10)return null;const M=[[0,0,0,0],[0,0,0,0],[0,0,0,0]];
+      for(const p of use){const v=[1-p.t,p.t,4*p.t*(1-p.t)];for(let r=0;r<3;r++){for(let c2=0;c2<3;c2++)M[r][c2]+=v[r]*v[c2];M[r][3]+=v[r]*p.r}}
+      for(let c2=0;c2<3;c2++){let pv=c2;for(let r=c2+1;r<3;r++)if(Math.abs(M[r][c2])>Math.abs(M[pv][c2]))pv=r;const tm=M[c2];M[c2]=M[pv];M[pv]=tm;if(Math.abs(M[c2][c2])<1e-9)return null;
+        for(let r=0;r<3;r++){if(r===c2)continue;const fct=M[r][c2]/M[c2][c2];for(let k=c2;k<4;k++)M[r][k]-=fct*M[c2][k]}}
+      co=M.map((r,i2)=>r[3]/r[i2]);use=pts.filter(p=>Math.abs(p.r-(co[0]*(1-p.t)+co[1]*p.t+co[2]*4*p.t*(1-p.t)))<3.5)}
+    if(use.length<pts.length*.6)return null;
+    return{ix,iy,sg,nx,ny,e0:co[0],e1:co[1],bb:co[2],L}});
+  /* move os cantos para onde a borda real começa e termina */
+  const Q=P.map(p=>({x:p.x,y:p.y})),cnt=[0,0,0,0],dx=[0,0,0,0],dy=[0,0,0,0];
+  res.forEach((r,i)=>{if(!r)return;for(const [k,e] of [[i,r.e0],[(i+1)%4,r.e1]]){if(Math.abs(e)>R)continue;dx[k]+=r.ix*e;dy[k]+=r.iy*e;cnt[k]++}});
+  for(let k=0;k<4;k++)if(cnt[k]){Q[k].x+=dx[k];Q[k].y+=dy[k]}
+  const bends=res.map(r=>{if(!r||Math.abs(r.bb)<4||Math.abs(r.bb)>r.L*.22)return 0;return r.bb*r.sg/S});
+  return{q:Q.map(p=>({x:clamp(p.x/S,0,c.width),y:clamp(p.y/S,0,c.height)})),b:bends}
+  }catch(e){return{q,b:[0,0,0,0]}}}
 
 /* ---------- correção de perspectiva ---------- */
 function orderQuad(q){const cx=q.reduce((s,p)=>s+p.x,0)/4,cy=q.reduce((s,p)=>s+p.y,0)/4;
@@ -375,8 +413,11 @@ function orderQuad(q){const cx=q.reduce((s,p)=>s+p.x,0)/4,cy=q.reduce((s,p)=>s+p
 function solve(A){const n=8;for(let c=0;c<n;c++){let p=c;for(let r=c+1;r<n;r++)if(Math.abs(A[r][c])>Math.abs(A[p][c]))p=r;const tmp=A[c];A[c]=A[p];A[p]=tmp;
   for(let r=0;r<n;r++){if(r===c)continue;const f=A[r][c]/A[c][c];for(let k=c;k<=n;k++)A[r][k]-=f*A[c][k]}}return A.map((r,i)=>r[n]/r[i])}
 function homography(a,b){const A=[];for(let i=0;i<4;i++){const x=a[i].x,y=a[i].y,u=b[i].x,v=b[i].y;A.push([x,y,1,0,0,0,-u*x,-u*y,u]);A.push([0,0,0,x,y,1,-v*x,-v*y,v])}return solve(A)}
-function warp(c,q0){
+function warp(c,q0,bd){
   const q=orderQuad(q0),d=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+  /* curvatura de cada lado (folha dobrada/ondulada): mesmo lado depois de reordenar os cantos */
+  let B=[0,0,0,0];if(bd){for(let k=0;k<4;k++)if([0,1,2,3].every(i=>q[i]===q0[(i+k)%4])){B=[0,1,2,3].map(i=>bd[(i+k)%4]);break}}
+  const NN=[0,1,2,3].map(i=>{const a=q[i],b=q[(i+1)%4],L=Math.hypot(b.x-a.x,b.y-a.y)||1;return[-(b.y-a.y)/L,(b.x-a.x)/L]}),curved=B.some(v=>Math.abs(v)>.5);
   let W=Math.max(d(q[0],q[1]),d(q[3],q[2])),H=Math.max(d(q[0],q[3]),d(q[1],q[2]));const L0=Math.max(W,H,1),s=Math.min(MAXW/L0,Math.max(1,2200/L0));
   W=Math.max(16,Math.round(W*s));H=Math.max(16,Math.round(H*s));
   const h=homography([{x:0,y:0},{x:W,y:0},{x:W,y:H},{x:0,y:H}],q);
@@ -385,6 +426,8 @@ function warp(c,q0){
   const mu=sw-1.001,mv=sh-1.001;
   for(let y=0;y<H;y++){const Y=y+.5;for(let x=0;x<W;x++){const X=x+.5,z=h[6]*X+h[7]*Y+1;
     let u=(h[0]*X+h[1]*Y+h[2])/z-.5,v=(h[3]*X+h[4]*Y+h[5])/z-.5;
+    if(curved){const U=X/W,V=Y/H,bu=4*U*(1-U),bv=4*V*(1-V),w0=(1-V)*(1-V)*bu*B[0],w2=V*V*bu*B[2],w1=U*U*bv*B[1],w3=(1-U)*(1-U)*bv*B[3];
+      u+=w0*NN[0][0]+w1*NN[1][0]+w2*NN[2][0]+w3*NN[3][0];v+=w0*NN[0][1]+w1*NN[1][1]+w2*NN[2][1]+w3*NN[3][1]}
     u=u<0?0:u>mu?mu:u;v=v<0?0:v>mv?mv:v;
     const x0=u|0,y0=v|0,fx=u-x0,fy=v-y0,i0=(y0*sw+x0)*4,i2=i0+sw*4,o4=(y*W+x)*4;
     for(let k=0;k<3;k++){const a=sd[i0+k]+(sd[i0+4+k]-sd[i0+k])*fx,b=sd[i2+k]+(sd[i2+4+k]-sd[i2+k])*fx;od[o4+k]=a+(b-a)*fy}
@@ -598,7 +641,7 @@ $('shut').onclick=async()=>{
   stopCam();if(!c){busy(false);show('home');toast('Não consegui tirar a foto.');return}
   src=c;let q=null;try{q=detectRaw(src);if(q)q=refine(src,q)}catch(_){}
   if(!q&&lq)q=lq.map(p=>({x:p.x*src.width,y:p.y*src.height}));
-  quad=q||full(src,.03);drawEdit();
+  quad=q||full(src,.03);bend=[0,0,0,0];if(q)({q:quad,b:bend}=estimateBend(src,quad));drawEdit();
   busy(false);show('edit');
   if(lowRes)toast('Foto em resolução baixa. Para mais nitidez, use o botão Câmera HD.')};
 $('cClose').onclick=()=>{stopCam();show('home')};
