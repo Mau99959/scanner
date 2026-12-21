@@ -371,7 +371,7 @@ $('eAuto').onclick=()=>{if(!src)return;if(!eCands){eCands=detectAll(src);eIdx=0}
   toast(eCands.length>1?'Contorno '+(eIdx+1)+' de '+eCands.length+' (toque de novo para o próximo)':'Só achei esse contorno')};
 $('eFull').onclick=()=>{quad=full(src,0);bend=[0,0,0,0];renderQuad()};
 $('eBack').onclick=()=>{src=null;replaceAt=null;nextInQueue()};
-$('eNext').onclick=async()=>{busy(true,'Endireitando…');await nextFrame();try{warped=straightenLines(warp(src,quad,bend));busy(false);show('filt');await renderFilt()}catch(e){busy(false);toast('Erro ao recortar. Ajuste os cantos e tente de novo.')}};
+$('eNext').onclick=async()=>{busy(true,'Endireitando…');await nextFrame();try{warped=straightenLines(straightenLines(warp(src,quad,bend),10),14);busy(false);show('filt');await renderFilt()}catch(e){busy(false);toast('Erro ao recortar. Ajuste os cantos e tente de novo.')}};
 
 /* ---------- curvatura das bordas (folha dobrada) ---------- */
 function estimateBend(c,q){
@@ -407,7 +407,7 @@ function estimateBend(c,q){
   }catch(e){return{q,b:[0,0,0,0]}}}
 
 /* endireita linhas de texto tortas (folha ondulada): mede a inclinação do texto em blocos e desloca cada coluna na vertical */
-function straightenLines(c){
+function straightenLines(c,NX0){
   try{
   const W=c.width,H=c.height,sc=Math.min(1,900/W),w=Math.round(W*sc),h=Math.round(H*sc);
   const t=document.createElement('canvas');t.width=w;t.height=h;const x=t.getContext('2d',{willReadFrequently:true});x.drawImage(c,0,0,w,h);
@@ -415,7 +415,7 @@ function straightenLines(c){
   const tmp=new Float32Array(n),m=new Float32Array(n);boxBlur(g,w,h,15,tmp,m);
   const dark=new Uint8Array(n);let nd=0;for(let i=0;i<n;i++)if(g[i]<m[i]*.72){dark[i]=1;nd++}
   if(nd<n*.01)return c;
-  const NX=8,NY=Math.max(6,Math.round(NX*h/w)),tw=w/NX,th=h/NY,A=[];for(let a=-10;a<=10;a+=.5)A.push(Math.tan(a*Math.PI/180));
+  const NX=NX0||12,NY=Math.max(6,Math.round(NX*h/w)),tw=w/NX,th=h/NY,A=[];for(let a=-10;a<=10;a+=.25)A.push(Math.tan(a*Math.PI/180));
   const ang=new Float32Array(NX*NY).fill(NaN);
   for(let ty=0;ty<NY;ty++)for(let tx=0;tx<NX;tx++){
     const x0=Math.round(tx*tw),x1=Math.round((tx+1)*tw),y0=Math.round(ty*th),y1=Math.round((ty+1)*th),cx=(x0+x1)/2,P=[];
@@ -433,7 +433,7 @@ function straightenLines(c){
       for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){const X=tx+dx,Y=ty+dy;if(X<0||Y<0||X>=NX||Y>=NY)continue;const v=ang[Y*NX+X];if(!isNaN(v)){s+=v;k++}}
       if(k){ang[i]=s/k;changed=true}}if(!changed)break}
   for(let i=0;i<NX*NY;i++)if(isNaN(ang[i]))ang[i]=0;
-  let G=ang;for(let r=0;r<2;r++)G=gridOp(G,NX,NY,'avg');
+  let G=gridOp(ang,NX,NY,'avg');
   /* deslocamento vertical: integra a inclinação a partir do centro, numa grade de 64 colunas */
   const CX=64,dyG=new Float32Array(CX*NY),slope=(X,ty)=>{let fx=X/tw-.5;fx=fx<0?0:fx>NX-1?NX-1:fx;const x0=fx|0,x1=Math.min(x0+1,NX-1),a=fx-x0;return G[ty*NX+x0]*(1-a)+G[ty*NX+x1]*a};
   let mx=0;
