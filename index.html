@@ -60,11 +60,14 @@ button svg{width:22px;height:22px;flex:none}
 #grid img{display:block;width:100%;aspect-ratio:3/4;object-fit:contain;background:#d9dbd8}
 #grid figcaption{position:absolute;top:8px;left:8px;background:#111;color:#fff;font-weight:700;font-size:13px;border-radius:99px;min-width:26px;height:26px;display:grid;place-items:center;padding:0 7px}
 .pa{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
-.ov{position:absolute;top:6px;right:6px;display:flex;gap:6px}
+.ov{position:absolute;top:6px;right:6px;display:grid;grid-template-columns:44px 44px;gap:6px}
 .ov button{width:44px;height:44px;min-height:44px;padding:0;border-radius:50%;border:0;box-shadow:0 2px 8px #0006}
 .ov button svg{width:22px;height:22px}
-.ov .re{background:#fff;color:#111}
+.ov .re{background:#b8f5d0;color:#0b3b22}
 .ov .x{background:#e02424;color:#fff}
+.ov .lv{background:#1aff00;color:#0a1f00}
+.ov svg.olv{width:24px;height:26px}
+.ov .x.arm{grid-column:1/-1;justify-self:end}
 .ov .x.arm{width:auto;padding:0 12px;border-radius:22px;font-size:14px}
 .pa button{border:0;border-radius:0;background:transparent;font-size:20px;min-height:44px}
 .dock{position:sticky;bottom:0;background:var(--bg);border-top:1px solid var(--line);margin:0 -16px;padding:12px 16px calc(env(safe-area-inset-bottom) + 12px);display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
@@ -79,7 +82,7 @@ button svg{width:22px;height:22px;flex:none}
 .tip{grid-column:1/-1;margin:2px 0 0;font-size:13px;color:var(--mut);text-align:center}
 </style>
 <main id="home">
-  <header class="top"><h1>Scanner</h1><span id="count"></span></header>
+  <header class="top"><h1>Scanner <button id="ver" hidden aria-label="Ver as mudanças de cada versão"></button></h1><span id="count"></span></header>
   <div class="cap3">
     <button id="bCam"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 8h4l2-3h6l2 3h4v12H3z"/><circle cx="12" cy="13.5" r="3.8"/></svg><span>Scan</span></button>
     <button id="bGal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m3 17 5-5 4 4 3-3 6 6"/><circle cx="16" cy="9" r="1.6"/></svg><span>Galeria</span></button>
@@ -185,6 +188,57 @@ button svg{width:22px;height:22px;flex:none}
 </section>
 
 <style>
+#view .bar{gap:10px}
+#view .bar button{width:52px;height:52px;min-height:52px;padding:0;border-radius:50%;border:0;box-shadow:0 2px 10px #0008}
+#view .bar svg{width:26px;height:26px}
+#vClose{background:#2a2a2a!important;color:#fff!important}
+#vRe{background:#b8f5d0!important;color:#0b3b22!important}
+#vLive{background:#1aff00!important;color:#0a1f00!important}
+#view .bar svg.vlv{width:30px;height:33px}
+#view .bar h2{font-size:17px}
+#vDel{background:#e02424!important;color:#fff!important}
+#vDel.arm{width:auto!important;padding:0 16px!important;border-radius:26px!important;font-size:16px}
+#vStage{overflow:hidden;display:block;position:relative;touch-action:none}
+#vImg{position:absolute;display:block;background:#fff;box-shadow:0 6px 30px #000a;transform-origin:0 0;will-change:transform;user-select:none;-webkit-user-drag:none}
+.vnav{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:10px 12px 14px}
+.vnav button{font-size:28px;min-height:52px}
+.vtip{text-align:center;color:#9a9a9a;font-size:13px;margin:0 0 -4px}
+</style>
+<section id="view" class="scr" hidden>
+  <div class="bar"><button id="vClose" aria-label="Fechar e voltar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button><h2 id="vTitle">Página 1</h2><button id="vLive" aria-label="Escanear de novo com Borda on line"><svg class="vlv" viewBox="0 0 100 110" width="64" height="70" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+<path d="M4 20V4h18M78 4h18v20M96 90v16H78M22 106H4V90" stroke-width="5"/>
+<path d="M22 16h44l14 14v64a5 5 0 0 1-5 5H27a5 5 0 0 1-5-5V21a5 5 0 0 1 5-5z" stroke-width="4"/>
+<path d="M66 16v14h14" stroke-width="4"/>
+<path d="M31 30h16" stroke-width="5"/>
+<path d="M31 42h38M31 49h38M31 56h24" stroke-width="3"/>
+<rect x="31" y="63" width="15" height="12" rx="1.5" stroke-width="3"/><path d="m32 74 5-5 3 3 2-2 4 4" stroke-width="2"/>
+<path d="M52 65h17M52 70h17M52 75h11" stroke-width="3"/>
+<path d="M31 83h38M31 89h28" stroke-width="3"/>
+</svg></button><button id="vRe" aria-label="Refazer a foto desta página"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M3 8h4l2-3h6l2 3h4v12H3z"/><circle cx="12" cy="13.5" r="3.8"/></svg></button><button id="vDel" aria-label="Apagar esta página"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></svg></button></div>
+  <div class="stage" id="vStage"><img id="vImg" alt="Página escaneada"></div>
+  <p class="vtip">Use dois dedos ou toque duas vezes para ampliar</p>
+  <div class="vnav"><button id="vPrev" aria-label="Página anterior">‹</button><button id="vNext" aria-label="Próxima página">›</button></div>
+</section>
+
+<style>
+#ver{font:700 14px Inter,system-ui,sans-serif;min-height:34px;padding:0 12px;border-radius:999px;background:var(--card);color:var(--ink);border:1px solid var(--line);vertical-align:middle;margin-left:6px}
+#news{position:fixed;inset:0;background:#000a;z-index:15;display:flex;align-items:flex-end;justify-content:center}
+#news .card{background:var(--bg);color:var(--ink);width:100%;max-width:560px;max-height:82dvh;border-radius:22px 22px 0 0;display:flex;flex-direction:column;padding:16px 16px calc(env(safe-area-inset-bottom) + 16px)}
+#news .hd{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px}
+#news h2{font-size:24px}
+#nClose{width:48px;height:48px;padding:0;border-radius:50%}
+#nList{overflow:auto}
+#nList article{border-top:1px solid var(--line);padding:12px 2px}
+#nList h3{margin:0 0 4px;font:700 17px Inter,system-ui,sans-serif}
+#nList h3 span{font-weight:600;font-size:13px;color:var(--mut);margin-left:6px}
+#nList ul{margin:0;padding-left:20px}
+#nList li{margin:3px 0}
+</style>
+<div id="news" hidden><div class="card" role="dialog" aria-labelledby="nTit">
+  <div class="hd"><h2 id="nTit">Novidades</h2><button id="nClose" aria-label="Fechar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+  <div id="nList"></div></div></div>
+
+<style>
 #busy{position:fixed;inset:0;background:#000b;display:grid;place-items:center;z-index:20;color:#fff;font-weight:600}
 #busy div{display:flex;flex-direction:column;align-items:center;gap:14px}
 #busy i{width:42px;height:42px;border-radius:50%;border:4px solid #fff3;border-top-color:var(--mint);animation:sp .8s linear infinite}
@@ -204,7 +258,7 @@ const clamp=(v,a,b)=>v<a?a:v>b?b:v;
 const nextFrame=()=>new Promise(r=>requestAnimationFrame(()=>setTimeout(r,30)));
 function busy(on,t){$('busy').hidden=!on;if(t)$('busyT').textContent=t}
 let tt;function toast(m){const t=$('toast');t.textContent=m;t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>{t.hidden=true},3000)}
-function show(id){for(const s of ['edit','filt','camv'])$(s).hidden=s!==id;if(id==='edit'){fitEdit();renderQuad()}if(id==='filt')fitFilt()}
+function show(id){for(const s of ['edit','filt','camv','view'])$(s).hidden=s!==id;if(id==='edit'){fitEdit();renderQuad()}if(id==='filt')fitFilt()}
 
 /* ---------- armazenamento local (as páginas sobrevivem se o Chrome recarregar) ---------- */
 function openDB(){return new Promise(res=>{try{const r=indexedDB.open('scanner',1);r.onupgradeneeded=()=>r.result.createObjectStore('pages',{keyPath:'id'});r.onsuccess=()=>res(r.result);r.onerror=()=>res(null)}catch(e){res(null)}})}
@@ -572,14 +626,24 @@ $('fMore').onclick=async()=>{if(!(await addPage()))return;if(queue.length)nextIn
 function renderPages(){
   const g=$('grid');$('count').textContent=pages.length?pages.length+(pages.length>1?' páginas':' página'):'';
   $('empty').hidden=pages.length>0;g.hidden=!pages.length;document.querySelector('.dock').hidden=!pages.length;
-  g.innerHTML=pages.map((p,i)=>`<figure data-i="${i}"><img src="${p.url}" alt="Página ${i+1}"><figcaption>${i+1}</figcaption><div class="ov"><button class="re" data-a="re" aria-label="Refazer a foto da página ${i+1}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M3 8h4l2-3h6l2 3h4v12H3z"/><circle cx="12" cy="13.5" r="3.8"/></svg></button><button class="x" data-a="x" aria-label="Apagar a página ${i+1}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></svg></button></div><div class="pa"><button data-a="l" aria-label="Mover para trás"${i?'':' disabled'}>‹</button><button data-a="r" aria-label="Mover para frente"${i<pages.length-1?'':' disabled'}>›</button></div></figure>`).join('');
+  g.innerHTML=pages.map((p,i)=>`<figure data-i="${i}"><img src="${p.url}" alt="Página ${i+1}"><figcaption>${i+1}</figcaption><div class="ov"><button class="re" data-a="re" aria-label="Refazer a foto da página ${i+1}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M3 8h4l2-3h6l2 3h4v12H3z"/><circle cx="12" cy="13.5" r="3.8"/></svg></button><button class="lv" data-a="lv" aria-label="Escanear a página ${i+1} de novo com Borda on line"><svg class="olv" viewBox="0 0 100 110" width="64" height="70" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+<path d="M4 20V4h18M78 4h18v20M96 90v16H78M22 106H4V90" stroke-width="5"/>
+<path d="M22 16h44l14 14v64a5 5 0 0 1-5 5H27a5 5 0 0 1-5-5V21a5 5 0 0 1 5-5z" stroke-width="4"/>
+<path d="M66 16v14h14" stroke-width="4"/>
+<path d="M31 30h16" stroke-width="5"/>
+<path d="M31 42h38M31 49h38M31 56h24" stroke-width="3"/>
+<rect x="31" y="63" width="15" height="12" rx="1.5" stroke-width="3"/><path d="m32 74 5-5 3 3 2-2 4 4" stroke-width="2"/>
+<path d="M52 65h17M52 70h17M52 75h11" stroke-width="3"/>
+<path d="M31 83h38M31 89h28" stroke-width="3"/>
+</svg></button><span></span><button class="x" data-a="x" aria-label="Apagar a página ${i+1}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></svg></button></div><div class="pa"><button data-a="l" aria-label="Mover para trás"${i?'':' disabled'}>‹</button><button data-a="r" aria-label="Mover para frente"${i<pages.length-1?'':' disabled'}>›</button></div></figure>`).join('');
   for(const b of document.querySelectorAll('.act'))b.disabled=!pages.length;resetClear()}
 let xT=0,replaceAt=null;
-$('grid').onclick=e=>{const b=e.target.closest('button');if(!b)return;const i=+b.closest('figure').dataset.i,a=b.dataset.a;
+$('grid').onclick=e=>{const b=e.target.closest('button');if(!b){const fg=e.target.closest('figure');if(fg)openView(+fg.dataset.i);return}const i=+b.closest('figure').dataset.i,a=b.dataset.a;
   if(a==='x'){
     if(!b.classList.contains('arm')){for(const o of document.querySelectorAll('.ov .x.arm'))o.classList.remove('arm');b.classList.add('arm');b.textContent='Apagar?';clearTimeout(xT);xT=setTimeout(()=>renderPages(),3000);return}
     clearTimeout(xT);URL.revokeObjectURL(pages[i].url);pages.splice(i,1);toast('Página '+(i+1)+' apagada')}
   else if(a==='re'){replaceAt=i;$('cam').click();return}
+  else if(a==='lv'){replaceAt=i;if(window.Nativo&&Nativo.scanear){busy(true,'Abrindo o scanner…');Nativo.scanear();setTimeout(()=>busy(false),2500)}else openCamera();return}
   else{const j=a==='l'?i-1:i+1;if(j<0||j>=pages.length)return;const t=pages[i];pages[i]=pages[j];pages[j]=t}
   persist();renderPages()};
 let clearArm=false,clearT;
@@ -615,15 +679,19 @@ async function pdfFile(){return new File([await makePDF(pages)],`Documento ${sta
 function imgFiles(){const s=stamp();return pages.map((p,i)=>new File([p.blob],`Documento ${s}${pages.length>1?' p'+(i+1):''}.jpg`,{type:'image/jpeg'}))}
 function download(f){const u=URL.createObjectURL(f),a=document.createElement('a');a.href=u;a.download=f.name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),8000)}
 async function downloadAll(files){for(const f of files){download(f);await new Promise(r=>setTimeout(r,700))}}
+const b64=f=>new Promise((r,j)=>{const fr=new FileReader();fr.onload=()=>r(String(fr.result).split(',')[1]);fr.onerror=j;fr.readAsDataURL(f)});
+async function nativoLista(files){const a=[];for(const f of files)a.push({nome:f.name,mime:f.type||'application/octet-stream',b64:await b64(f)});return JSON.stringify(a)}
+async function nativoGuardar(files,ok){const e=Nativo.salvar(await nativoLista(files));toast(e?'Não consegui salvar: '+e:ok)}
 async function share(files){
+  if(window.Nativo){const e=Nativo.compartilhar(await nativoLista(files));if(e)toast('Não consegui abrir o compartilhar: '+e);return}
   try{if(navigator.canShare&&navigator.canShare({files})){await navigator.share({files});return}}
   catch(e){if(e&&e.name==='AbortError')return}
   toast('O menu de compartilhar não abriu aqui. Salvei o arquivo em Downloads.');await downloadAll(files)}
 async function run(label,fn){if(!pages.length)return;busy(true,label);try{await fn()}catch(e){toast('Algo deu errado. Tente de novo.')}finally{busy(false)}}
 $('bSharePdf').onclick=()=>run('Gerando PDF…',async()=>share([await pdfFile()]));
 $('bShareImg').onclick=()=>run('Preparando…',async()=>share(imgFiles()));
-$('bSavePdf').onclick=()=>run('Gerando PDF…',async()=>{download(await pdfFile());toast('PDF salvo em Downloads')});
-$('bSaveImg').onclick=()=>run('Salvando…',async()=>{await downloadAll(imgFiles());toast('Fotos salvas em Downloads (aparecem na Galeria)')});
+$('bSavePdf').onclick=()=>run('Gerando PDF…',async()=>{if(window.Nativo){await nativoGuardar([await pdfFile()],'PDF salvo em Download › Scanner');return}download(await pdfFile());toast('PDF salvo em Downloads')});
+$('bSaveImg').onclick=()=>run('Salvando…',async()=>{if(window.Nativo){await nativoGuardar(imgFiles(),'Fotos salvas na Galeria, álbum Scanner');return}await downloadAll(imgFiles());toast('Fotos salvas em Downloads (aparecem na Galeria)')});
 
 /* ---------- câmera ao vivo com recorte em tempo real ---------- */
 const vid=$('vid'),vs=$('vs'),small=document.createElement('canvas');
@@ -697,14 +765,83 @@ $('cHD').onclick=()=>{stopCam();show('home');$('cam').click()};
 $('torch').onclick=async()=>{if(!stream)return;torchOn=!torchOn;try{await stream.getVideoTracks()[0].applyConstraints({advanced:[{torch:torchOn}]})}catch(e){torchOn=false}$('torch').setAttribute('aria-pressed',String(torchOn))};
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&stream){stopCam();show('home')}});
 
+/* ---------- ver a página em tela cheia ---------- */
+let vIdx=0,vT=0;
+function openView(i){vIdx=i;show('view');drawView();requestAnimationFrame(vLayout)}
+function resetVDel(){clearTimeout(vT);const b=$('vDel');b.classList.remove('arm');b.innerHTML=b.dataset.ic||b.innerHTML;b.dataset.ic=b.innerHTML}
+function drawView(){const p=pages[vIdx];if(!p){show('home');return}const im=$('vImg');if(im.src===p.url)vLayout();else im.src=p.url;
+  $('vTitle').textContent='Página '+(vIdx+1)+' de '+pages.length;$('vPrev').disabled=vIdx<=0;$('vNext').disabled=vIdx>=pages.length-1;resetVDel()}
+$('vDel').dataset.ic=$('vDel').innerHTML;
+$('vClose').onclick=()=>show('home');
+$('vPrev').onclick=()=>{if(vIdx>0){vIdx--;drawView()}};
+$('vNext').onclick=()=>{if(vIdx<pages.length-1){vIdx++;drawView()}};
+$('vRe').onclick=()=>{replaceAt=vIdx;show('home');$('cam').click()};
+$('vLive').onclick=()=>{replaceAt=vIdx;show('home');if(window.Nativo&&Nativo.scanear){busy(true,'Abrindo o scanner…');Nativo.scanear();setTimeout(()=>busy(false),2500)}else openCamera()};
+$('vDel').onclick=()=>{const b=$('vDel');
+  if(!b.classList.contains('arm')){b.classList.add('arm');b.textContent='Apagar?';vT=setTimeout(resetVDel,3000);return}
+  clearTimeout(vT);URL.revokeObjectURL(pages[vIdx].url);pages.splice(vIdx,1);persist();renderPages();toast('Página '+(vIdx+1)+' apagada');
+  if(!pages.length){show('home');return}vIdx=Math.min(vIdx,pages.length-1);drawView()};
+/* zoom com os dedos (pinça), arrastar quando ampliado, toque duplo e deslizar para trocar de página */
+const VZ={s:1,tx:0,ty:0,ox:0,oy:0,w:0,h:0},vPts=new Map();let vPinch=null,vPan=null,vTap=0,vDown=null;
+function vLayout(){const st=$('vStage'),im=$('vImg'),SW=st.clientWidth,SH=st.clientHeight,nw=im.naturalWidth||1,nh=im.naturalHeight||1,k=Math.min((SW-16)/nw,(SH-16)/nh);
+  VZ.w=nw*k;VZ.h=nh*k;VZ.ox=(SW-VZ.w)/2;VZ.oy=(SH-VZ.h)/2;im.style.width=VZ.w+'px';im.style.height=VZ.h+'px';im.style.left=VZ.ox+'px';im.style.top=VZ.oy+'px';VZ.s=1;VZ.tx=VZ.ty=0;vApply()}
+function vClamp(){const st=$('vStage'),SW=st.clientWidth,SH=st.clientHeight,W=VZ.w*VZ.s,H=VZ.h*VZ.s;
+  VZ.tx=W>SW?clamp(VZ.tx,SW-VZ.ox-W,-VZ.ox):(SW-W)/2-VZ.ox;VZ.ty=H>SH?clamp(VZ.ty,SH-VZ.oy-H,-VZ.oy):(SH-H)/2-VZ.oy}
+function vApply(){vClamp();$('vImg').style.transform=`translate(${VZ.tx}px,${VZ.ty}px) scale(${VZ.s})`}
+function vLocal(cx,cy){const r=$('vStage').getBoundingClientRect();return{x:(cx-r.left-VZ.ox-VZ.tx)/VZ.s,y:(cy-r.top-VZ.oy-VZ.ty)/VZ.s,r}}
+function vZoomAt(ns,cx,cy){const L=vLocal(cx,cy);VZ.s=clamp(ns,1,6);VZ.tx=cx-L.r.left-VZ.ox-L.x*VZ.s;VZ.ty=cy-L.r.top-VZ.oy-L.y*VZ.s;vApply()}
+$('vImg').addEventListener('load',vLayout);
+addEventListener('resize',()=>{if(!$('view').hidden)vLayout()});
+{const st=$('vStage');
+st.addEventListener('pointerdown',e=>{try{st.setPointerCapture(e.pointerId)}catch(_){}vPts.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(vPts.size===2){const [a,b2]=[...vPts.values()],cx=(a.x+b2.x)/2,cy=(a.y+b2.y)/2;vPinch={d:Math.hypot(a.x-b2.x,a.y-b2.y)||1,s:VZ.s,L:vLocal(cx,cy)};vPan=null;vDown=null}
+  else if(vPts.size===1){vPan={x:e.clientX,y:e.clientY,tx:VZ.tx,ty:VZ.ty};vDown={x:e.clientX,y:e.clientY,t:Date.now()}}});
+st.addEventListener('pointermove',e=>{if(!vPts.has(e.pointerId))return;vPts.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(vPinch&&vPts.size>=2){const [a,b2]=[...vPts.values()],cx=(a.x+b2.x)/2,cy=(a.y+b2.y)/2,d=Math.hypot(a.x-b2.x,a.y-b2.y);
+    VZ.s=clamp(vPinch.s*d/vPinch.d,1,6);VZ.tx=cx-vPinch.L.r.left-VZ.ox-vPinch.L.x*VZ.s;VZ.ty=cy-vPinch.L.r.top-VZ.oy-vPinch.L.y*VZ.s;vApply()}
+  else if(vPan&&VZ.s>1){VZ.tx=vPan.tx+e.clientX-vPan.x;VZ.ty=vPan.ty+e.clientY-vPan.y;vApply()}});
+const up=e=>{vPts.delete(e.pointerId);if(vPts.size<2)vPinch=null;
+  if(vPts.size===1){const [a]=[...vPts.values()];vPan={x:a.x,y:a.y,tx:VZ.tx,ty:VZ.ty}}
+  if(vPts.size===0){vPan=null;if(vDown){const dx=e.clientX-vDown.x,dy=e.clientY-vDown.y,dt=Date.now()-vDown.t;
+    if(Math.abs(dx)<10&&Math.abs(dy)<10&&dt<300){const now=Date.now();if(now-vTap<320){vTap=0;if(VZ.s>1.05){VZ.s=1;vApply()}else vZoomAt(2.5,e.clientX,e.clientY)}else vTap=now}
+    else if(VZ.s<=1.01&&Math.abs(dx)>70&&Math.abs(dx)>Math.abs(dy)*1.5){if(dx<0)$('vNext').click();else $('vPrev').click()}}
+    vDown=null}};
+st.addEventListener('pointerup',up);st.addEventListener('pointercancel',up)}
+
+/* ---------- versões e novidades ---------- */
+const NOVIDADES=[
+  ['1.5','dez/2026',['Nas miniaturas, botão verde "Borda on line" ao lado da câmera, para escanear a página de novo pelo scanner do Google.','A lixeira das miniaturas passou para baixo do botão verde.']],
+  ['1.4','dez/2026',['Toque no número da versão, ao lado do título, para ver o que mudou em cada versão.']],
+  ['1.3','dez/2026',['Na tela cheia da página, botão verde "Borda on line" para escanear a página de novo pelo scanner do Google; a nova entra no lugar da antiga.','Botão redondo da câmera no verde-claro do Scan, na tela cheia e nas miniaturas.']],
+  ['1.2','dez/2026',['Zoom com dois dedos (pinça) na tela cheia da página, até 6 vezes.','Com a imagem ampliada, arraste com um dedo para ver os detalhes.','Toque duplo amplia 2,5 vezes ou volta ao tamanho normal.']],
+  ['1.1','dez/2026',['Tocar numa página abre a imagem em tela cheia.','Na tela cheia: X para voltar, câmera para refazer a foto e lixeira para apagar (dois toques).','Setas e deslizar para o lado trocam de página.']],
+  ['1.0','dez/2026',['Primeira versão em APK.','Botão "Borda on line" abre o scanner de documentos do Google: contorno ao vivo, foto em resolução total, recorte, folha curvada e limpeza.','Enviar PDF e fotos pelo compartilhar do Android (WhatsApp, Telegram...).','Salvar fotos na Galeria (álbum Scanner) e PDF em Download › Scanner.']]];
+function abrirNovidades(){const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+  $('nList').innerHTML=NOVIDADES.map(([v,d,l])=>`<article><h3>Versão ${esc(v)}<span>${esc(d)}</span></h3><ul>${l.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></article>`).join('');
+  $('news').hidden=false}
+$('ver').onclick=abrirNovidades;
+$('nClose').onclick=()=>{$('news').hidden=true};
+$('news').addEventListener('click',e=>{if(e.target.id==='news')$('news').hidden=true});
+
 /* ---------- entrada ---------- */
 $('bCam').onclick=()=>{replaceAt=null;$('cam').click()};
-$('bLive').onclick=()=>{replaceAt=null;openCamera()};
+$('bLive').onclick=()=>{replaceAt=null;if(window.Nativo&&Nativo.scanear){busy(true,'Abrindo o scanner…');Nativo.scanear();setTimeout(()=>busy(false),2500);return}openCamera()};
 $('bGal').onclick=()=>{replaceAt=null;$('gal').click()};
 for(const id of ['cam','gal'])$(id).onchange=e=>{queue.push(...e.target.files);e.target.value='';if(src===null&&$('edit').hidden&&$('filt').hidden)nextInQueue()};
 addEventListener('resize',()=>{if(!$('edit').hidden){fitEdit();renderQuad()}if(!$('filt').hidden)fitFilt();if(!$('camv').hidden)fitCam()});
 
-if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+/* ---------- app Android: páginas do scanner do Google, botão voltar, versão ---------- */
+window.nativoPaginas=async urls=>{busy(false);if(!urls||!urls.length){replaceAt=null;return}busy(true,'Adicionando páginas…');let n=0;
+  for(const u of urls){try{const blob=await (await fetch(u)).blob(),bm=await createImageBitmap(blob);
+    const np={id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),blob,w:bm.width,h:bm.height,url:URL.createObjectURL(blob)};if(bm.close)bm.close();
+    /* refazendo uma página: a 1ª nova entra no lugar dela, as outras logo depois */
+    if(replaceAt!==null&&replaceAt<pages.length){if(n===0){URL.revokeObjectURL(pages[replaceAt].url);pages.splice(replaceAt,1,np)}else pages.splice(replaceAt+n,0,np)}else pages.push(np);n++}catch(e){}}
+  const ra=replaceAt;replaceAt=null;
+  await Promise.race([persist(),wait(4000)]);renderPages();busy(false);if(n)toast(ra!==null?'Página '+(ra+1)+' refeita':n+(n>1?' páginas adicionadas':' página adicionada'));else toast('Não consegui trazer as páginas escaneadas.')};
+window.nativoErro=m=>{busy(false);toast(m)};
+window.voltar=()=>{if(!$('news').hidden){$('news').hidden=true;return true}if(!$('edit').hidden||!$('filt').hidden||!$('camv').hidden||!$('view').hidden){stopCam();src=null;warped=cur=null;show('home');return true}return false};
+{let v=NOVIDADES[0][0];if(window.Nativo){try{v=Nativo.versao()||v}catch(e){}}$('ver').textContent='v'+v;$('ver').hidden=false}
+if(!window.Nativo&&'serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 (async()=>{db=await openDB();const all=await tx('readonly',s=>s.getAll());
   if(all&&all.length){pages=all.sort((a,b)=>a.o-b.o).map(p=>({id:p.id,blob:p.blob,w:p.w,h:p.h,url:URL.createObjectURL(p.blob)}))}
   renderPages()})();
